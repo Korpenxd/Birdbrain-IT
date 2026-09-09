@@ -1,17 +1,32 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { CtaStrip, Eyebrow, Raven, useLanguage } from "../components/site-shell";
-import { brandIcons } from "../components/brand-icons";
+import { CtaStrip, Eyebrow, RavenNetwork, useLanguage } from "../components/site-shell";
+import { brandIcons, type BrandIcon } from "../components/brand-icons";
 
-const tools = [
-  { name: "Next.js", icon: brandIcons.nextjs, color: "#f5f7fb" },
+type Tool = {
+  name: string;
+  color: string;
+  icon: BrandIcon;
+  monochrome?: boolean;
+};
+
+const tools: Tool[] = [
   { name: "TypeScript", icon: brandIcons.typescript, color: `#${brandIcons.typescript.hex}` },
+  { name: "React", icon: brandIcons.react, color: `#${brandIcons.react.hex}` },
+  { name: "Next.js", icon: brandIcons.nextjs, color: "#f5f7fb", monochrome: true },
   { name: "Tailwind CSS", icon: brandIcons.tailwindcss, color: `#${brandIcons.tailwindcss.hex}` },
   { name: "Supabase", icon: brandIcons.supabase, color: `#${brandIcons.supabase.hex}` },
+  { name: "Node.js", icon: brandIcons.nodedotjs, color: `#${brandIcons.nodedotjs.hex}` },
   { name: "PostgreSQL", icon: brandIcons.postgresql, color: `#${brandIcons.postgresql.hex}` },
-  { name: "Vercel", icon: brandIcons.vercel, color: "#f5f7fb" },
-  { name: "Figma", icon: brandIcons.figma, color: `#${brandIcons.figma.hex}` },
+  { name: "Rust", icon: brandIcons.rust, color: "#dea584" },
+  { name: "Tauri", icon: brandIcons.tauri, color: `#${brandIcons.tauri.hex}` },
+  { name: "Vite", icon: brandIcons.vite, color: `#${brandIcons.vite.hex}` },
+  { name: "JavaScript", icon: brandIcons.javascript, color: `#${brandIcons.javascript.hex}` },
+  { name: "shadcn/ui", icon: brandIcons.shadcnui, color: "#f5f7fb", monochrome: true },
+  { name: "Framer Motion", icon: brandIcons.framer, color: "#8b7cff" },
+  { name: "Vercel", icon: brandIcons.vercel, color: "#f5f7fb", monochrome: true },
+  { name: "Git / GitHub", icon: brandIcons.github, color: "#a8b9ff" },
 ];
 
 export default function AboutPage() {
@@ -19,7 +34,7 @@ export default function AboutPage() {
   const sv = lang === "sv";
   return (
     <main className="page-shell inner-page">
-      <section className="about-hero about-raven-hero emote-raven-spacing">
+      <section className="about-hero about-raven-hero">
         <div>
           <Eyebrow>{sv ? "Om mig" : "About me"}</Eyebrow>
           <h1>
@@ -37,16 +52,12 @@ export default function AboutPage() {
           </ul>
         </div>
         <div className="about-visuals">
-          <Raven
-            compact
-            variant="about"
-            asset="/images/raven-work-exclamation.svg"
-            priority
-            label={sv ? "Neonraven med ett utropstecken" : "Neon raven with an exclamation mark"}
-          />
           <figure className="portrait-frame">
             <img src="/images/adam-strom.webp" alt="Adam Ström" width="338" height="554" />
           </figure>
+          <div className="about-wireframe-raven" aria-hidden="true">
+            <RavenNetwork variant="about" />
+          </div>
         </div>
       </section>
 
@@ -68,7 +79,11 @@ export default function AboutPage() {
         <div className="tool-list">
           {tools.map((tool) => (
             <div key={tool.name}>
-              <span className="tool-logo" style={{ color: tool.color }} aria-hidden="true">
+              <span
+                className={`tool-logo${tool.monochrome ? " tool-logo-monochrome" : ""}`}
+                style={{ color: tool.color }}
+                aria-hidden="true"
+              >
                 <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
                   <path d={tool.icon.path} />
                 </svg>

@@ -2637,7 +2637,7 @@ img {
 
 .tool-list {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 16px;
 }
 
@@ -3558,7 +3558,7 @@ img {
   }
 
   .tool-list {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .process-layout {
@@ -3738,7 +3738,11 @@ img {
   }
 
   .tool-list {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .tool-list > div:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   .process-layout {
@@ -5325,24 +5329,35 @@ html[data-theme="light"] .tool-directory-note .tool-directory-shield::before { b
 }
 
 .about-raven-hero {
-  grid-template-columns: minmax(0, 1fr) minmax(580px, 700px);
+  grid-template-columns: minmax(0, 1fr) minmax(350px, 460px);
   gap: clamp(38px, 5vw, 78px);
 }
 
 .about-visuals {
   display: grid;
-  grid-template-columns: minmax(225px, 0.82fr) minmax(280px, 1fr);
-  align-items: end;
-  gap: clamp(12px, 2vw, 28px);
-}
-
-.about-visuals .raven-art-compact {
-  width: 100%;
-  margin: 0 0 10%;
+  width: min(100%, 430px);
+  justify-self: end;
+  justify-items: center;
+  gap: clamp(6px, 1vw, 12px);
 }
 
 .about-visuals .portrait-frame {
   width: 100%;
+}
+
+.about-wireframe-raven {
+  position: relative;
+  width: clamp(140px, 42%, 185px);
+  aspect-ratio: 602 / 653;
+  opacity: 0.9;
+}
+
+.about-wireframe-raven .raven-network {
+  opacity: 0.56;
+  filter:
+    drop-shadow(0 0 4px rgba(78, 151, 255, 0.78))
+    drop-shadow(0 0 12px rgba(205, 67, 240, 0.42));
+  animation: none;
 }
 
 .contact-raven-hero .contact-hero-grid {
@@ -5402,13 +5417,12 @@ html[data-theme="light"] .tool-directory-note .tool-directory-shield::before { b
   }
 
   .about-raven-hero {
-    grid-template-columns: minmax(0, 1fr) minmax(410px, 500px);
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 420px);
     gap: 30px;
   }
 
-  .about-visuals {
-    grid-template-columns: minmax(160px, 0.68fr) minmax(220px, 1fr);
-    gap: 14px;
+  .about-wireframe-raven {
+    width: clamp(128px, 39%, 160px);
   }
 
   .contact-raven-hero .contact-hero-grid {
@@ -5478,8 +5492,8 @@ html[data-theme="light"] .tool-directory-note .tool-directory-shield::before { b
     grid-template-columns: 1fr;
   }
 
-  .about-raven-hero.emote-raven-spacing {
-    gap: clamp(38px, 10vw, 54px);
+  .about-raven-hero {
+    gap: clamp(30px, 9vw, 44px);
   }
 
   .about-raven-hero > div:first-child {
@@ -5488,18 +5502,19 @@ html[data-theme="light"] .tool-directory-note .tool-directory-shield::before { b
 
   .about-visuals {
     grid-row: 1;
-    grid-template-columns: minmax(145px, 0.62fr) minmax(190px, 1fr);
     width: 100%;
-    max-width: 480px;
-  }
-
-  .about-visuals .raven-art-compact {
-    width: 100%;
-    margin: 0 0 12%;
+    max-width: 420px;
+    margin-inline: auto;
+    justify-self: center;
+    gap: 4px;
   }
 
   .about-visuals .portrait-frame {
-    transform: translateY(-80px);
+    transform: none;
+  }
+
+  .about-wireframe-raven {
+    width: min(38vw, 145px);
   }
 
   .contact-raven-hero .contact-hero-grid {
@@ -5520,6 +5535,30 @@ html[data-theme="light"] .tool-directory-note .tool-directory-shield::before { b
   .contact-raven-hero.mobile-raven-spacing .raven-art-compact {
     margin: 0 auto -14px;
   }
+}
+
+@media (max-width: 900px), (prefers-reduced-motion: reduce) {
+  .about-wireframe-raven .raven-network {
+    opacity: 0.48;
+    mix-blend-mode: normal;
+    animation: none !important;
+  }
+
+  .about-wireframe-raven .raven-network-edge {
+    stroke-dashoffset: 0;
+    opacity: 0.9;
+    animation: none !important;
+  }
+
+  .about-wireframe-raven .raven-network-node {
+    opacity: 0.95;
+    transform: none;
+    animation: none !important;
+  }
+}
+
+html[data-theme="light"] .about-wireframe-raven .raven-network {
+  mix-blend-mode: multiply;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -7126,6 +7165,10 @@ html[data-theme="light"] .tool-list .tool-logo {
     0 8px 18px rgba(47, 70, 119, 0.07);
   -webkit-backdrop-filter: blur(12px) saturate(150%);
   backdrop-filter: blur(12px) saturate(150%);
+}
+
+html[data-theme="light"] .tool-list .tool-logo-monochrome {
+  color: #182033 !important;
 }
 
 html[data-theme="light"] :is(.contact-form input, .contact-form textarea) {
