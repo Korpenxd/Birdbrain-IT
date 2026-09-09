@@ -16,6 +16,7 @@ import {
   useState,
 } from "react";
 import { getPageRavenNetwork } from "./raven-networks";
+import { buildAuditContactPrefill } from "../lib/audit-contact";
 import { buildPlannerContactPrefill } from "../lib/planner-contact";
 import { getWebsitePackage, type WebsitePackageId } from "../lib/packages";
 
@@ -813,7 +814,8 @@ export function ContactForm() {
     const textarea = messageRef.current;
     if (!textarea) return;
     if (!textarea.value.trim()) {
-      const prefill = buildPlannerContactPrefill(window.location.search);
+      const prefill = buildAuditContactPrefill(window.location.search)
+        || buildPlannerContactPrefill(window.location.search);
       if (prefill) textarea.value = prefill;
     }
     autoResizeTextarea(textarea);

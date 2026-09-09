@@ -196,7 +196,7 @@ test("contact message textarea auto-resizes and preserves prefill/reset behavior
   );
   assert.match(
     component,
-    /if \(prefill\) textarea\.value = prefill;[\s\S]*?autoResizeTextarea\(textarea\)/,
+    /buildAuditContactPrefill\(window\.location\.search\)[\s\S]*?buildPlannerContactPrefill\(window\.location\.search\)[\s\S]*?if \(prefill\) textarea\.value = prefill;[\s\S]*?autoResizeTextarea\(textarea\)/,
   );
   assert.match(
     component,
