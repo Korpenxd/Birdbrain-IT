@@ -455,6 +455,12 @@ img {
   color: transparent;
 }
 
+.inner-hero h1.hero-title-solid span,
+.tool-directory-intro h1.hero-title-solid span {
+  background: none;
+  color: inherit;
+}
+
 .hero-lead,
 .inner-hero > p,
 .inner-hero > div > p,

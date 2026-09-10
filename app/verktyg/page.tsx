@@ -430,7 +430,7 @@ export default function ToolsPage() {
       <section className="tool-directory-hero page-shell" aria-labelledby="tools-title">
         <div className="tool-directory-intro">
           <p className="tool-directory-kicker"><span />{sv ? "Kostnadsfria webbverktyg" : "Free website tools"}</p>
-          <h1 id="tools-title">
+          <h1 className="hero-title-solid" id="tools-title">
             {sv ? "Från första idé till " : "From first idea to "}
             <span>{sv ? "en bättre webbplats." : "a better website."}</span>
           </h1>

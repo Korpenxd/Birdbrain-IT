@@ -10,7 +10,7 @@ export default function WorkPage() {
       <section className="inner-hero with-art raven-return-section mobile-raven-spacing emote-raven-spacing">
         <div>
           <Eyebrow>{sv ? "Arbete" : "Work"}</Eyebrow>
-          <h1>
+          <h1 className="hero-title-solid">
             {sv ? "Projekt jag är " : "Projects I’m "}
             <span>{sv ? "stolt över" : "proud of"}</span>
           </h1>
