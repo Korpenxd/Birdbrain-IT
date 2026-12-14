@@ -114,8 +114,8 @@ export const insightArticles: InsightArticle[] = [
         title: { sv: "5. Vilka ramar måste vi respektera?", en: "5. Which constraints must we respect?" },
         paragraphs: [
           {
-            sv: "Tid, budget, befintliga system, innehåll och interna arbetssätt är inte tråkiga detaljer. De är en del av designmaterialet. När ramarna är synliga från början går det att göra smartare prioriteringar utan sena överraskningar.",
-            en: "Time, budget, existing systems, content and internal workflows are not boring details. They are part of the design material. When constraints are visible from the start, better priorities can be made without late surprises.",
+            sv: "Tid, budget, befintliga system, innehåll och interna arbetssätt påverkar designen lika mycket som färg och form. När ramarna är synliga från början går det att göra smartare prioriteringar utan sena överraskningar.",
+            en: "Time, budget, existing systems, content and internal workflows shape the design as much as colour and form do. When constraints are visible from the start, better priorities can be made without late surprises.",
           },
         ],
         links: [
@@ -198,8 +198,8 @@ export const insightArticles: InsightArticle[] = [
         title: { sv: "Enkelt behöver inte vara opersonligt", en: "Simple does not mean impersonal" },
         paragraphs: [
           {
-            sv: "Personlighet kan leva i typografi, rytm, ton och några väl valda detaljer. När grunden är tydlig får de detaljerna större effekt. Enkelheten blir scenen, inte slutmålet.",
-            en: "Personality can live in typography, rhythm, tone and a few deliberate details. When the foundation is clear, those details have more impact. Simplicity becomes the stage, not the end goal.",
+            sv: "Personlighet kan leva i typografi, rytm, ton och några väl valda detaljer. När grunden är tydlig får de detaljerna större effekt.",
+            en: "Personality can live in typography, rhythm, tone and a few deliberate details. When the foundation is clear, those details have more impact.",
           },
         ],
         links: [
@@ -230,8 +230,8 @@ export const insightArticles: InsightArticle[] = [
       en: "Running my own business gave me the freedom to choose what I build. It also gave me responsibility for everything surrounding the building itself.",
     },
     quote: {
-      sv: "Det viktigaste jag bygger är inte bara produkten, utan förtroendet runt den.",
-      en: "The most important thing I build is not only the product, but the trust surrounding it.",
+      sv: "Det viktigaste jag bygger är förtroende.",
+      en: "The most important thing I build is trust.",
     },
     takeawayTitle: { sv: "Det jag önskar att jag visste", en: "What I wish I knew" },
     takeaway: {
@@ -285,8 +285,8 @@ export const insightArticles: InsightArticle[] = [
         title: { sv: "Bygg för relationen efter leverans", en: "Build for the relationship after launch" },
         paragraphs: [
           {
-            sv: "En lyckad lansering är början på användningen, inte slutet på projektets värde. Dokumentation, rimlig överlämning och en tydlig väg till framtida stöd gör lösningen lättare att äga och samarbetet lättare att återvända till.",
-            en: "A successful launch is the beginning of use, not the end of a project’s value. Documentation, a thoughtful handover and a clear path to future support make the solution easier to own and the relationship easier to return to.",
+            sv: "Det är efter lanseringen som webbplatsen ska göra nytta. Dokumentation, rimlig överlämning och en tydlig väg till framtida stöd gör lösningen lättare att äga och samarbetet lättare att återvända till.",
+            en: "A website only starts being useful after launch. Documentation, a thoughtful handover and a clear path to future support make the solution easier to own and the relationship easier to return to.",
           },
         ],
       },

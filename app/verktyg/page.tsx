@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Accessibility, Feather, Gauge, Search, ShieldCheck, Zap } from "lucide-react";
+import { Accessibility, Gauge, Search, ShieldCheck } from "lucide-react";
 import { CtaStrip, useLanguage } from "../components/site-shell";
 
 type Tool = {
   id: "planner" | "audit";
   href: string;
-  eyebrow: { sv: string; en: string };
   title: { sv: string; en: string };
   description: { sv: string; en: string };
   action: { sv: string; en: string };
@@ -17,22 +16,20 @@ const tools: Tool[] = [
   {
     id: "planner",
     href: "https://planner.birdbrain.it",
-    eyebrow: { sv: "Planera smart", en: "Plan smarter" },
     title: { sv: "Webbplatsplaneraren", en: "Website planner" },
     description: {
-      sv: "Forma idén, välj omfattning och få en tydlig projektbrief med en realistisk prisbild.",
-      en: "Shape the idea, choose the scope and get a clear project brief with a realistic price range.",
+      sv: "Beskriv vad du vill ha och välj omfattning. Du får en projektbrief och en realistisk prisbild.",
+      en: "Describe what you want and choose the scope. You get a project brief and a realistic price range.",
     },
     action: { sv: "Öppna planeraren", en: "Open the planner" },
   },
   {
     id: "audit",
     href: "https://audit.birdbrain.it",
-    eyebrow: { sv: "Analysera & förbättra", en: "Analyse & improve" },
     title: { sv: "Webbplatsanalysen", en: "Website audit" },
     description: {
-      sv: "Analysera din nuvarande webbplats och se vad som bromsar den, vad som fungerar och vad du bör förbättra först.",
-      en: "Analyse your current website and see what slows it down, what works and what to improve first.",
+      sv: "Se vad som bromsar din nuvarande webbplats, vad som fungerar och vad du bör förbättra först.",
+      en: "See what slows your current website down, what works and what to improve first.",
     },
     action: { sv: "Starta analysen", en: "Start the audit" },
   },
@@ -278,6 +275,7 @@ function AuditSpeedometer({ sv, startAnimation }: { sv: boolean; startAnimation:
           );
         })}
       </div>
+      <p className="audit-example-label" aria-hidden="true">{sv ? "Exempelresultat" : "Example result"}</p>
     </div>
   );
 }
@@ -414,7 +412,6 @@ function ToolAction({ tool, sv }: { tool: Tool; sv: boolean }) {
       aria-label={`${sv ? tool.action.sv : tool.action.en}: ${sv ? tool.title.sv : tool.title.en}`}
     >
       {sv ? tool.action.sv : tool.action.en}
-      <i aria-hidden="true">→</i>
     </a>
   );
 }
@@ -429,15 +426,13 @@ export default function ToolsPage() {
     <main className="tool-directory-page">
       <section className="tool-directory-hero page-shell" aria-labelledby="tools-title">
         <div className="tool-directory-intro">
-          <p className="tool-directory-kicker"><span />{sv ? "Kostnadsfria webbverktyg" : "Free website tools"}</p>
-          <h1 className="hero-title-solid" id="tools-title">
-            {sv ? "Från första idé till " : "From first idea to "}
-            <span>{sv ? "en bättre webbplats." : "a better website."}</span>
+          <h1 id="tools-title">
+            {sv ? "Gratis verktyg för din webbplats" : "Free tools for your website"}
           </h1>
           <p className="tool-directory-lead">
             {sv
-              ? "Två enkla verktyg för att planera nästa steg — oavsett om du börjar från noll eller vill förbättra något som redan finns."
-              : "Two simple tools for planning the next step — whether you are starting from zero or improving something that already exists."}
+              ? "Planera en ny webbplats eller ta reda på vad som kan bli bättre på den du har. Båda verktygen är byggda av Birdbrain IT."
+              : "Plan a new website, or find out what could be better about the one you have. Both tools are built by Birdbrain IT."}
           </p>
         </div>
 
@@ -450,7 +445,6 @@ export default function ToolsPage() {
             key={tool.id}
           >
             <div className="tool-directory-card-copy">
-              <p className="tool-directory-card-kicker"><span />{sv ? tool.eyebrow.sv : tool.eyebrow.en}</p>
               <h2>{sv ? tool.title.sv : tool.title.en}</h2>
               <p>{sv ? tool.description.sv : tool.description.en}</p>
             </div>
@@ -469,11 +463,9 @@ export default function ToolsPage() {
         ))}
       </section>
 
-      <section className="tool-directory-note page-shell" aria-label={sv ? "Om verktygen" : "About the tools"}>
-        <span><ShieldCheck className="tool-directory-feature-icon tool-directory-feature-shield" aria-hidden="true" />{sv ? "Ingen registrering krävs" : "No registration required"}</span>
-        <span><Zap className="tool-directory-feature-icon tool-directory-feature-bolt" aria-hidden="true" />{sv ? "Resultat direkt" : "Instant results"}</span>
-        <span><Feather className="tool-directory-feature-icon tool-directory-feature-feather" aria-hidden="true" />{sv ? "Byggt av Birdbrain IT" : "Built by Birdbrain IT"}</span>
-      </section>
+      <p className="tool-directory-note page-shell">
+        {sv ? "Du behöver inte registrera dig, och resultatet visas direkt." : "No registration required, and you see the result straight away."}
+      </p>
       <div className="page-shell tool-directory-contact">
         <CtaStrip
           title={{ sv: "Vill du ha hjälp med nästa steg?", en: "Want help with the next step?" }}

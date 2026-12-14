@@ -149,7 +149,7 @@ function SiteHeader({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme
         <Link
           className="wordmark"
           href="/"
-          aria-label="Birdbrain IT – hem"
+          aria-label={lang === "sv" ? "Birdbrain IT, till startsidan" : "Birdbrain IT, home"}
           onClick={() => setOpen(false)}
         >
           Birdbrain IT
@@ -159,9 +159,6 @@ function SiteHeader({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme
           id="site-navigation"
           aria-label={lang === "sv" ? "Huvudmeny" : "Main menu"}
         >
-          <span className="mobile-nav-kicker" aria-hidden="true">
-            Navigation / 01–09
-          </span>
           <div className="mobile-nav-path" aria-hidden="true">
             <svg viewBox="0 0 48 480" preserveAspectRatio="none" focusable="false">
               <defs>
@@ -272,13 +269,13 @@ function LanguageToggle({
       type="button"
       className={`language-toggle is-${lang}`}
       onClick={() => setLang(nextLanguage)}
-      aria-label={lang === "sv" ? "Engelska" : "English language"}
+      aria-label={lang === "sv" ? "SV EN, engelska" : "SV EN, English"}
       aria-pressed={lang === "en"}
       title={lang === "sv" ? "Byt till engelska" : "Switch to Swedish"}
     >
       <span className="language-toggle-thumb" aria-hidden="true" />
-      <span className={`language-option${lang === "sv" ? " is-selected" : ""}`} aria-hidden="true">SV</span>
-      <span className={`language-option${lang === "en" ? " is-selected" : ""}`} aria-hidden="true">EN</span>
+      <span className={`language-option${lang === "sv" ? " is-selected" : ""}`}>SV</span>{" "}
+      <span className={`language-option${lang === "en" ? " is-selected" : ""}`}>EN</span>
     </button>
   );
 }
@@ -316,44 +313,6 @@ export function Arrow() {
   );
 }
 
-export function Eyebrow({ children }: { children: ReactNode }) {
-  return (
-    <p className="eyebrow">
-      <span aria-hidden="true" />
-      {children}
-    </p>
-  );
-}
-
-const sparkles = [
-  ["3%", "48%", "-1.7s", "3.2s"],
-  ["8%", "28%", "-0.2s", "2.8s"],
-  ["17%", "62%", "-1.4s", "3.4s"],
-  ["22%", "43%", "-0.7s", "2.5s"],
-  ["27%", "17%", "-2.1s", "3.1s"],
-  ["36%", "72%", "-0.8s", "2.6s"],
-  ["39%", "5%", "-2.8s", "3.4s"],
-  ["44%", "39%", "-1.9s", "3.6s"],
-  ["54%", "12%", "-0.5s", "2.9s"],
-  ["57%", "47%", "-2.4s", "3.7s"],
-  ["61%", "61%", "-2.5s", "3.3s"],
-  ["69%", "29%", "-1.1s", "2.7s"],
-  ["73%", "7%", "-2.9s", "3.5s"],
-  ["77%", "76%", "-0.4s", "3.8s"],
-  ["81%", "59%", "-1.8s", "2.9s"],
-  ["88%", "88%", "-0.3s", "3.4s"],
-  ["92%", "18%", "-1.6s", "3.5s"],
-  ["96%", "67%", "-0.9s", "2.6s"],
-  ["12%", "84%", "-3.2s", "4.1s"],
-  ["19%", "9%", "-1.1s", "3.9s"],
-  ["31%", "91%", "-2.5s", "4.3s"],
-  ["47%", "82%", "-0.6s", "3.2s"],
-  ["64%", "88%", "-3.4s", "4.4s"],
-  ["71%", "46%", "-1.9s", "3.1s"],
-  ["84%", "34%", "-2.8s", "3.9s"],
-  ["98%", "42%", "-0.4s", "4.2s"],
-];
-
 type RavenVariant =
   | "home"
   | "services"
@@ -363,56 +322,6 @@ type RavenVariant =
   | "insights"
   | "contact"
   | "lost";
-
-export function WireframeField({ variant = "home" }: { variant?: RavenVariant }) {
-  return (
-    <div className={`wireframe-field field-variant-${variant}`} aria-hidden="true">
-      <span className="wireframe-room">
-        <i className="room-plane room-back" />
-        <i className="room-plane room-left" />
-        <i className="room-plane room-right" />
-        <i className="room-plane room-ceiling" />
-        <span className="chamber-vault">
-          <i className="chamber-ring chamber-ring-outer" />
-          <i className="chamber-ring chamber-ring-middle" />
-          <i className="chamber-ring chamber-ring-inner" />
-          <i className="chamber-core" />
-        </span>
-        <span className="room-depth room-depth-top-left" />
-        <span className="room-depth room-depth-top-right" />
-        <span className="room-depth room-depth-bottom-left" />
-        <span className="room-depth room-depth-bottom-right" />
-        <span className="room-column room-column-left" />
-        <span className="room-column room-column-right" />
-        <span className="room-beam room-beam-one" />
-        <span className="room-beam room-beam-two" />
-        <span className="room-beam room-beam-three" />
-        <span className="room-scan" />
-      </span>
-      <span className="observatory-arc observatory-arc-one" />
-      <span className="observatory-arc observatory-arc-two" />
-      <span className="observatory-arc observatory-arc-three" />
-      <span className="constellation-trace constellation-trace-one" />
-      <span className="constellation-trace constellation-trace-two" />
-      <span className="constellation-trace constellation-trace-three" />
-      <span className="aurora-fog" />
-      <span className="room-horizon" />
-      <span className="wireframe-grid wireframe-floor" />
-      <span className="data-stream data-stream-one" />
-      <span className="data-stream data-stream-two" />
-      <span className="data-stream data-stream-three" />
-      {sparkles.map(([left, top, delay, duration], index) => (
-        <span
-          className="wireframe-spark"
-          key={`${left}-${top}`}
-          style={{ left, top, animationDelay: delay, animationDuration: duration }}
-        >
-          {index % 3 === 0 ? <i /> : null}
-        </span>
-      ))}
-    </div>
-  );
-}
 
 const ravenPoints = [
   [148, 379], [225, 342], [245, 309], [298, 281], [364, 272],
@@ -508,7 +417,7 @@ export function RavenNetwork({
           return (
             <line
               className="raven-network-edge"
-              key={`${from}-${to}`}
+              key={`${from}-${to}-${index}`}
               x1={x1}
               y1={y1}
               x2={x2}
@@ -523,7 +432,7 @@ export function RavenNetwork({
         {points.map(([cx, cy], index) => (
           <circle
             className="raven-network-node"
-            key={`${cx}-${cy}`}
+            key={`${cx}-${cy}-${index}`}
             cx={cx}
             cy={cy}
             r={index === eyeIndex ? 6 : 3.4}
@@ -689,8 +598,11 @@ export function Raven({
 }
 
 export function CtaStrip({
-  title,
-  text,
+  title = { sv: "Har du ett projekt på gång?", en: "Have a project in mind?" },
+  text = {
+    sv: "Skriv några rader om vad du behöver. Jag svarar vanligtvis inom 24 timmar.",
+    en: "Write a few lines about what you need. I usually reply within 24 hours.",
+  },
 }: {
   title?: { sv: string; en: string };
   text?: { sv: string; en: string };
@@ -698,91 +610,69 @@ export function CtaStrip({
   const { lang } = useLanguage();
   const sv = lang === "sv";
   return (
-    <section className="cta-strip">
+    <section className="closing-cta">
       <div>
-        <h2>
-          {title
-            ? sv
-              ? title.sv
-              : title.en
-            : sv
-              ? "Har du ett projekt på gång?"
-              : "Have a project in mind?"}
-        </h2>
-        <p>
-          {text
-            ? sv
-              ? text.sv
-              : text.en
-            : sv
-              ? "Berätta om dina idéer så ser vi hur jag kan hjälpa dig."
-              : "Tell me about your ideas and let’s see how I can help."}
-        </p>
+        <h2>{sv ? title.sv : title.en}</h2>
+        <p>{sv ? text.sv : text.en}</p>
       </div>
-      <Link className="button button-outline" href="/kontakt">
-        {sv ? "Kontakta mig" : "Contact me"} <Arrow />
-      </Link>
+      <div className="closing-cta-actions">
+        <Link className="button button-primary" href="/kontakt">
+          {sv ? "Kontakta mig" : "Contact me"}
+        </Link>
+        <a href="mailto:Hello@birdbrain.it">Hello@birdbrain.it</a>
+      </div>
     </section>
   );
 }
 
 export function ProjectCard({
-  accent,
   href,
   image,
   type,
   title,
   description,
-  wide = false,
-  featuredAtMedium = false,
-  children,
+  stack,
+  layout = "stacked",
+  priority = false,
 }: {
-  accent: "blue" | "purple" | "pink";
   href: string;
   image: string;
   type: string;
   title: string;
   description: string;
-  wide?: boolean;
-  featuredAtMedium?: boolean;
-  children?: ReactNode;
+  stack?: string;
+  layout?: "feature" | "stacked";
+  priority?: boolean;
 }) {
   const { lang } = useLanguage();
-  const imageSizes = wide
-    ? "(max-width: 640px) min(540px, calc(100vw - 26px)), (max-width: 900px) min(437px, calc(58vw - 19px)), (max-width: 1484px) min(866px, calc(61vw - 39px)), 866px"
-    : featuredAtMedium
-      ? "(max-width: 640px) min(540px, calc(100vw - 26px)), (max-width: 900px) min(441px, calc(58vw - 19px)), (max-width: 1200px) calc(58vw - 37px), min(19vw, 270px)"
-      : "(max-width: 640px) min(540px, calc(100vw - 26px)), (max-width: 900px) min(441px, calc(58vw - 19px)), (max-width: 1200px) calc(29vw - 26px), min(19vw, 270px)";
-  const projectLink = (
-    <>
-      {lang === "sv" ? "Visa case" : "View case"} <Arrow />
-    </>
-  );
+  const sv = lang === "sv";
+  const imageSizes = layout === "feature"
+    ? "(max-width: 640px) calc(100vw - 26px), (max-width: 1180px) 62vw, 900px"
+    : "(max-width: 640px) calc(100vw - 26px), (max-width: 1484px) 48vw, 690px";
   return (
-    <article className={`project-card accent-${accent} ${wide ? "project-card-wide" : ""}`}>
-      <div className="project-copy">
-        <p className="project-type">{type}</p>
-        <h3>{title}</h3>
-        <p>{description}</p>
-        {children}
-        {href.startsWith("/") ? (
-          <Link className="text-link" href={href}>
-            {projectLink}
-          </Link>
-        ) : (
-          <a className="text-link" href={href}>
-            {projectLink}
-          </a>
-        )}
-      </div>
-      <div className="project-image">
+    <article className={`project project-${layout}`}>
+      <div className="project-media">
         <Image
           src={image}
           alt=""
           width={1500}
           height={920}
           sizes={imageSizes}
+          preload={priority}
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
         />
+      </div>
+      <div className="project-body">
+        <h3>
+          <Link href={href}>{title}</Link>
+        </h3>
+        <p className="project-kind">{type}</p>
+        <p>{description}</p>
+        {stack ? <p className="project-stack">{sv ? "Byggt med" : "Built with"} {stack}</p> : null}
+        <span className="text-link" aria-hidden="true">
+          {sv ? "Läs om projektet" : "Read about the project"} <Arrow />
+        </span>
       </div>
     </article>
   );
@@ -887,7 +777,7 @@ export function ContactForm() {
         <input
           name="email"
           type="email"
-          placeholder="du@exempel.se"
+          placeholder={sv ? "du@exempel.se" : "you@example.com"}
           autoComplete="email"
           maxLength={254}
           required
@@ -931,9 +821,7 @@ export function ContactForm() {
         {submitState === "sending" ? (
           sv ? "Skickar..." : "Sending..."
         ) : (
-          <>
-            {sv ? "Skicka meddelande" : "Send message"} <Arrow />
-          </>
+          sv ? "Skicka meddelande" : "Send message"
         )}
       </button>
 

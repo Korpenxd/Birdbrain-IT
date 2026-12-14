@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { CtaStrip, Eyebrow, useLanguage } from "../components/site-shell";
+import { CtaStrip, useLanguage } from "../components/site-shell";
 import { brandIcons, type BrandIcon } from "../components/brand-icons";
 import { getPageRavenNetwork } from "../components/raven-networks";
 
@@ -195,19 +195,15 @@ export default function AboutPage() {
     <main className="page-shell inner-page">
       <section className="about-hero about-raven-hero">
         <div>
-          <Eyebrow>{sv ? "Om mig" : "About me"}</Eyebrow>
-          <h1>
-            {sv ? "Hej, jag heter" : "Hi, I’m"} <br />
-            <span>Adam Ström</span>
-          </h1>
+          <h1>{sv ? "Hej, jag heter Adam Ström" : "Hi, I’m Adam Ström"}</h1>
           <p>
             {sv
-              ? "Jag driver Birdbrain IT från Alingsås och hjälper företag och entreprenörer att förverkliga idéer genom webben."
-              : "I run Birdbrain IT from Alingsås, helping businesses and entrepreneurs bring ideas to life on the web."}
+              ? "Jag driver Birdbrain IT från Alingsås och bygger webbplatser och webbappar åt företag och entreprenörer."
+              : "I run Birdbrain IT from Alingsås, building websites and web apps for businesses and entrepreneurs."}
           </p>
           <ul className="about-facts">
-            <li>⌖ Alingsås, Sverige</li>
-            <li>▱ {sv ? "Tillgänglig för nya projekt" : "Available for new projects"}</li>
+            <li>{sv ? "Alingsås, Sverige" : "Alingsås, Sweden"}</li>
+            <li>{sv ? "Tillgänglig för nya projekt" : "Available for new projects"}</li>
           </ul>
         </div>
         <div className="about-visuals">
@@ -221,13 +217,18 @@ export default function AboutPage() {
         <div className="about-story-copy">
           <p>
             {sv
-              ? "Jag har alltid gillat att bygga saker och lösa problem. Idag gör jag det genom kod, design och teknik – och hjälper andra att få sina idéer att bli verklighet."
-              : "I’ve always enjoyed building things and solving problems. Today I do that through code, design and technology — helping others turn their ideas into reality."}
+              ? "Jag har alltid gillat att bygga saker och lösa problem. I dag gör jag det med kod och design, åt andra som har en idé men behöver någon som kan bygga den."
+              : "I’ve always enjoyed building things and solving problems. Today I do it with code and design, for people who have an idea and need someone who can build it."}
           </p>
           <p>
             {sv
-              ? "För mig handlar det inte bara om att skriva kod. Det handlar om att förstå dina mål och användare och skapa något som faktiskt gör skillnad. Du har direktkontakt med mig genom hela projektet – från första samtalet till leverans."
-              : "For me, it’s not just about writing code. It’s about understanding your goals and users, then creating something that genuinely makes a difference. You work directly with me throughout the project — from our first conversation to delivery."}
+              ? "Ett projekt börjar med att jag förstår vad du vill uppnå och vilka som ska använda det. Du har direktkontakt med mig hela vägen, från första samtalet till leverans."
+              : "A project starts with me understanding what you want to achieve and who will use it. You work directly with me all the way, from our first conversation to delivery."}
+          </p>
+          <p>
+            {sv
+              ? "Jag använder AI som ett av mina verktyg när jag utvecklar. Det tar hand om en del av rutinarbetet, så att mer av tiden kan gå till design, testning och detaljer. Jag granskar resultatet och ansvarar för det jag levererar."
+              : "AI is one of the tools I use when I develop. It handles some of the routine work, so more of the time can go to design, testing and details. I review the result and take responsibility for what I deliver."}
           </p>
         </div>
         <div className="about-wireframe-raven" aria-hidden="true">
@@ -235,11 +236,11 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section className="toolbox">
-        <Eyebrow>{sv ? "Teknik jag jobbar med" : "Tools I work with"}</Eyebrow>
-        <div className="tool-list">
+      <section className="toolbox" aria-labelledby="toolbox-title">
+        <h2 id="toolbox-title">{sv ? "Teknik jag jobbar med" : "Tools I work with"}</h2>
+        <ul className="tool-list">
           {tools.map((tool) => (
-            <div key={tool.name}>
+            <li key={tool.name}>
               <span
                 className={`tool-logo${tool.monochrome ? " tool-logo-monochrome" : ""}`}
                 style={{ color: tool.color }}
@@ -249,16 +250,16 @@ export default function AboutPage() {
                   <path d={tool.icon.path} />
                 </svg>
               </span>
-              <p>{tool.name}</p>
-            </div>
+              {tool.name}
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
       <CtaStrip
         title={{ sv: "Låter det intressant?", en: "Sound interesting?" }}
         text={{
-          sv: "Berätta om ditt projekt så ser vi vad vi kan åstadkomma tillsammans.",
-          en: "Tell me about your project and let’s see what we can achieve together.",
+          sv: "Berätta om ditt projekt så ser vi om jag är rätt person för det.",
+          en: "Tell me about your project and we’ll see if I’m the right person for it.",
         }}
       />
     </main>

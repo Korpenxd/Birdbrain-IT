@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import Link from "next/link";
@@ -20,22 +21,13 @@ export function InsightArticlePage({ article }: { article: InsightArticle }) {
 
       <header className="insight-article-hero">
         <div className="insight-article-hero-copy">
-          <p className="article-category">{sv ? article.category.sv : article.category.en}</p>
           <h1>{sv ? article.title.sv : article.title.en}</h1>
           <p className="insight-article-intro">{sv ? article.intro.sv : article.intro.en}</p>
           <div className="insight-article-meta">
+            <p>{sv ? article.category.sv : article.category.en}</p>
             <time dateTime={article.publishedAt}>{sv ? article.date.sv : article.date.en}</time>
-            <span aria-hidden="true" />
             <p>{sv ? article.readingTime.sv : article.readingTime.en}</p>
           </div>
-        </div>
-
-        <div className="insight-article-visual" aria-hidden="true">
-          <span className="insight-visual-orbit insight-visual-orbit-one" />
-          <span className="insight-visual-orbit insight-visual-orbit-two" />
-          <span className="insight-visual-grid" />
-          <strong>{article.number}</strong>
-          <small>Birdbrain IT / Insights</small>
         </div>
       </header>
 
@@ -53,7 +45,6 @@ export function InsightArticlePage({ article }: { article: InsightArticle }) {
 
         <article className="insight-article-body">
           <blockquote>
-            <span aria-hidden="true">“</span>
             {sv ? article.quote.sv : article.quote.en}
           </blockquote>
 
@@ -71,7 +62,7 @@ export function InsightArticlePage({ article }: { article: InsightArticle }) {
                 </ul>
               ) : null}
               {section.links ? (
-                <nav className="insight-context-links" aria-label={sv ? "Relaterat på Birdbrain IT" : "Related on Birdbrain IT"}>
+                <nav className="insight-context-links" aria-label={`${sv ? "Relaterat till" : "Related to"}: ${sv ? section.title.sv : section.title.en}`}>
                   {section.links.map((link) => (
                     <Link className="text-link" href={link.href} key={link.href}>
                       {sv ? link.label.sv : link.label.en} <Arrow />
@@ -83,7 +74,6 @@ export function InsightArticlePage({ article }: { article: InsightArticle }) {
           ))}
 
           <section className="insight-takeaway" aria-label={sv ? "Sammanfattning" : "Takeaway"}>
-            <span aria-hidden="true">✦</span>
             <div>
               <h2>{sv ? article.takeawayTitle.sv : article.takeawayTitle.en}</h2>
               <p>{sv ? article.takeaway.sv : article.takeaway.en}</p>
@@ -91,7 +81,7 @@ export function InsightArticlePage({ article }: { article: InsightArticle }) {
           </section>
 
           <footer className="insight-author">
-            <span aria-hidden="true">AS</span>
+            <img src="/images/adam-strom.webp" alt="" width="338" height="554" loading="lazy" decoding="async" />
             <div>
               <p>{sv ? "Skrivet av Adam Ström" : "Written by Adam Ström"}</p>
               <small>{sv ? "Utvecklare och grundare av Birdbrain IT." : "Developer and founder of Birdbrain IT."}</small>

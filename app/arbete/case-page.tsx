@@ -4,14 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 
-import { Arrow, CtaStrip, Eyebrow, useLanguage } from "../components/site-shell";
+import { Arrow, CtaStrip, useLanguage } from "../components/site-shell";
 
 type LocalizedText = { sv: string; en: string };
 
 type CaseStudy = {
   slug: string;
   accent: "blue" | "purple" | "pink";
-  style: "product" | "editorial" | "romantic";
   title: string;
   type: LocalizedText;
   lead: LocalizedText;
@@ -29,84 +28,81 @@ const caseStudies = {
   btc: {
     slug: "btc-backtest-hub",
     accent: "blue",
-    style: "product",
     title: "BTC Backtest Hub",
-    type: { sv: "Webbapp · Produktdesign", en: "Web app · Product design" },
+    type: { sv: "Webbapp och produktdesign", en: "Web app and product design" },
     lead: {
-      sv: "En local-first analysplattform som gör det lättare för kryptohandlare att testa strategier, förstå risk och hitta en verklig edge i sin data.",
-      en: "A local-first analytics platform that helps crypto traders test strategies, understand risk and find a genuine edge in their data.",
+      sv: "En webbapp där kryptohandlare dokumenterar vad de ser, testar sina strategier och får grepp om risken. All data sparas lokalt i webbläsaren.",
+      en: "A web app where crypto traders log what they see, test their strategies and get a grip on risk. All data is stored locally in the browser.",
     },
     image: "/images/btc-backtest-hub.webp",
     imageAlt: { sv: "Gränssnittet för BTC Backtest Hub", en: "The BTC Backtest Hub interface" },
-    caption: { sv: "Strategiöversikt och backtestresultat", en: "Strategy overview and backtest results" },
+    caption: { sv: "Översikten i BTC Backtest Hub", en: "The overview in BTC Backtest Hub" },
     facts: [
-      { label: { sv: "Roll", en: "Role" }, value: { sv: "Design & utveckling", en: "Design & development" } },
+      { label: { sv: "Roll", en: "Role" }, value: { sv: "Design och utveckling", en: "Design and development" } },
       { label: { sv: "Fokus", en: "Focus" }, value: { sv: "Data, UX, prestanda", en: "Data, UX, performance" } },
-      { label: { sv: "Teknik", en: "Stack" }, value: { sv: "Next.js · TypeScript", en: "Next.js · TypeScript" } },
-      { label: { sv: "Arbetssätt", en: "Approach" }, value: { sv: "Local-first", en: "Local-first" } },
+      { label: { sv: "Teknik", en: "Stack" }, value: { sv: "Next.js, TypeScript", en: "Next.js, TypeScript" } },
+      { label: { sv: "Arbetssätt", en: "Approach" }, value: { sv: "Data sparas lokalt", en: "Data stored locally" } },
     ],
     chapters: [
-      { title: { sv: "Utmaningen", en: "The challenge" }, text: { sv: "Komplex handelsdata behövde bli begriplig utan att förenkla bort det viktiga. Användaren skulle kunna gå från observation till testbar idé utan att tappa sammanhanget.", en: "Complex trading data needed to become understandable without losing what matters. The user had to move from observation to a testable idea without losing context." } },
-      { title: { sv: "Lösningen", en: "The solution" }, text: { sv: "Ett snabbt, lokalt analysflöde med tydlig hierarki, repeterbara strategier och direkt visuell återkoppling på resultat och risk.", en: "A fast local workflow with clear hierarchy, repeatable strategies and immediate visual feedback on results and risk." } },
-      { title: { sv: "Resultatet", en: "The result" }, text: { sv: "Strategier kan dokumenteras, jämföras och utvärderas på minuter i ett gränssnitt byggt för fokus och självständigt arbete.", en: "Strategies can be documented, compared and evaluated in minutes through an interface built for focus and independent work." } },
+      { title: { sv: "Utmaningen", en: "The challenge" }, text: { sv: "Handelsdata är komplex och blir lätt svår att överblicka. Användaren skulle kunna gå från en observation till en idé som går att testa, utan att tappa tråden.", en: "Trading data is complex and quickly becomes hard to survey. Users needed to get from an observation to an idea they could test without losing the thread." } },
+      { title: { sv: "Lösningen", en: "The solution" }, text: { sv: "Ett arbetsflöde som körs lokalt i webbläsaren. Strategier kan köras om på samma sätt varje gång, och resultat och risk syns direkt.", en: "A workflow that runs locally in the browser. Strategies can be repeated the same way every time, and results and risk are visible straight away." } },
+      { title: { sv: "Resultatet", en: "The result" }, text: { sv: "Användaren kan dokumentera, jämföra och utvärdera sina strategier på ett och samma ställe.", en: "Users can document, compare and evaluate their strategies in one place." } },
     ],
-    statement: { sv: "Från magkänsla till repeterbar evidens.", en: "From intuition to repeatable evidence." },
+    statement: { sv: "Från magkänsla till något som går att testa.", en: "From gut feeling to something you can test." },
     next: { href: "/arbete/pixelmani", title: "Pixelmani" },
   },
   pixelmani: {
     slug: "pixelmani",
     accent: "purple",
-    style: "editorial",
     title: "Pixelmani",
-    type: { sv: "Webbplats · Fotografi", en: "Website · Photography" },
+    type: { sv: "Webbplats för fotografi", en: "Photography website" },
     lead: {
-      sv: "En stillsam fotografisk portfolio där bilderna får leda, med ett uttryck format av natur, ljus och visuell berättelse.",
-      en: "A calm photography portfolio led by imagery, shaped by nature, light and visual storytelling.",
+      sv: "En stillsam portfolio för natur- och landskapsbilder, där fotografierna får ta plats och allt annat håller sig i bakgrunden.",
+      en: "A calm portfolio for nature and landscape photography, where the images take the space and everything else stays in the background.",
     },
     image: "/images/pixelmani.webp",
     imageAlt: { sv: "Pixelmanis fotografiska portfolio", en: "Pixelmani photography portfolio" },
-    caption: { sv: "Bilddriven portfolio med redaktionell rytm", en: "Image-led portfolio with an editorial rhythm" },
+    caption: { sv: "Startsidan på Pixelmani", en: "The Pixelmani home page" },
     externalUrl: "https://pixelmani.vercel.app/",
     facts: [
-      { label: { sv: "Roll", en: "Role" }, value: { sv: "Design & utveckling", en: "Design & development" } },
+      { label: { sv: "Roll", en: "Role" }, value: { sv: "Design och utveckling", en: "Design and development" } },
       { label: { sv: "Fokus", en: "Focus" }, value: { sv: "Fotografi & innehåll", en: "Photography & content" } },
-      { label: { sv: "Teknik", en: "Stack" }, value: { sv: "Next.js · Supabase", en: "Next.js · Supabase" } },
+      { label: { sv: "Teknik", en: "Stack" }, value: { sv: "Next.js, Supabase", en: "Next.js, Supabase" } },
       { label: { sv: "Format", en: "Format" }, value: { sv: "Responsiv portfolio", en: "Responsive portfolio" } },
     ],
     chapters: [
       { title: { sv: "Utmaningen", en: "The challenge" }, text: { sv: "Portfolion behövde kännas personlig och genomarbetad utan att designen tog uppmärksamhet från fotografierna.", en: "The portfolio needed to feel personal and considered without the design competing with the photography." } },
-      { title: { sv: "Lösningen", en: "The solution" }, text: { sv: "En avskalad redaktionell struktur med generösa marginaler, lugn typografi och ett enkelt adminflöde för nytt material.", en: "A pared-back editorial structure with generous spacing, calm typography and a simple admin flow for new work." } },
-      { title: { sv: "Resultatet", en: "The result" }, text: { sv: "En snabb och responsiv bildvärld där varje serie får sin egen rytm och där nytt innehåll kan publiceras utan friktion.", en: "A fast, responsive visual world where every series has its own rhythm and new content can be published without friction." } },
+      { title: { sv: "Lösningen", en: "The solution" }, text: { sv: "En avskalad layout med stora marginaler och lugn typografi, och ett enkelt adminläge för nytt material.", en: "A pared-back layout with wide margins and calm typography, plus a simple admin area for new work." } },
+      { title: { sv: "Resultatet", en: "The result" }, text: { sv: "En snabb, responsiv portfolio där det är enkelt att publicera nya bilder.", en: "A fast, responsive portfolio where publishing new images is easy." } },
     ],
-    statement: { sv: "En digital plats med rum för bilder.", en: "A digital space with room for images." },
+    statement: { sv: "Bilderna först, allt annat sedan.", en: "Images first, everything else after." },
     next: { href: "/arbete/pixelmagi", title: "Pixelmagi" },
   },
   pixelmagi: {
     slug: "pixelmagi",
     accent: "pink",
-    style: "romantic",
     title: "Pixelmagi",
-    type: { sv: "Webbplats · Bröllopsfotografi", en: "Website · Wedding photography" },
+    type: { sv: "Webbplats för bröllopsfotografi", en: "Wedding photography website" },
     lead: {
-      sv: "En varm och tidlös webbplats som låter varje berättelse börja med känslan—och låter fotografiet göra resten.",
-      en: "A warm, timeless website that lets every story begin with feeling—and lets the photography do the rest.",
+      sv: "En varm webbplats för en bröllopsfotograf i Alingsås, där bilderna får berätta om dagen.",
+      en: "A warm website for a wedding photographer in Alingsås, where the images tell the story of the day.",
     },
     image: "/images/pixelmagi.webp",
     imageAlt: { sv: "Pixelmagis portfolio för bröllopsfotografi", en: "Pixelmagi wedding photography portfolio" },
-    caption: { sv: "Bröllopsberättelser med varm, redaktionell form", en: "Wedding stories with a warm editorial treatment" },
+    caption: { sv: "Startsidan på Pixelmagi", en: "The Pixelmagi home page" },
     externalUrl: "https://pixelmagi.vercel.app/",
     facts: [
       { label: { sv: "Plats", en: "Location" }, value: { sv: "Alingsås", en: "Alingsås" } },
       { label: { sv: "Leverans", en: "Delivery" }, value: { sv: "Design & webb", en: "Design & web" } },
-      { label: { sv: "Teknik", en: "Stack" }, value: { sv: "Next.js · Supabase", en: "Next.js · Supabase" } },
+      { label: { sv: "Teknik", en: "Stack" }, value: { sv: "Next.js, Supabase", en: "Next.js, Supabase" } },
       { label: { sv: "Fokus", en: "Focus" }, value: { sv: "Berättelse & förtroende", en: "Story & trust" } },
     ],
     chapters: [
-      { title: { sv: "Utmaningen", en: "The challenge" }, text: { sv: "Webbplatsen behövde kännas exklusiv men personlig, samtidigt som vägen från första intryck till kontakt skulle vara självklar.", en: "The website needed to feel premium yet personal, while making the journey from first impression to contact effortless." } },
-      { title: { sv: "Lösningen", en: "The solution" }, text: { sv: "En bilddriven struktur med mjuka övergångar, varm typografi och tydliga vägar mellan berättelser, portfolio och bokningsförfrågan.", en: "An image-led structure with gentle transitions, warm typography and clear paths between stories, portfolio and enquiry." } },
-      { title: { sv: "Resultatet", en: "The result" }, text: { sv: "En upplevelse som bygger förtroende tidigt, lyfter fotografens personlighet och gör nästa steg enkelt på alla skärmar.", en: "An experience that builds trust early, highlights the photographer's personality and keeps the next step simple on every screen." } },
+      { title: { sv: "Utmaningen", en: "The challenge" }, text: { sv: "Webbplatsen skulle kännas exklusiv och personlig på samma gång, och det skulle vara lätt att höra av sig.", en: "The website needed to feel both exclusive and personal, and getting in touch had to be easy." } },
+      { title: { sv: "Lösningen", en: "The solution" }, text: { sv: "Stora bilder, varm typografi och tydliga vägar mellan bröllopsberättelser, portfolio och bokningsförfrågan.", en: "Large images, warm typography and clear paths between wedding stories, portfolio and enquiry." } },
+      { title: { sv: "Resultatet", en: "The result" }, text: { sv: "En webbplats som visar vem fotografen är och gör det enkelt att ta nästa steg, även på mobilen.", en: "A website that shows who the photographer is and keeps the next step simple, on phones too." } },
     ],
-    statement: { sv: "Nära, personligt och byggt för minnen.", en: "Intimate, personal and made for memories." },
+    statement: { sv: "Fotografens personlighet ska märkas direkt.", en: "The photographer’s personality should come across at once." },
     next: { href: "/arbete/btc-backtest-hub", title: "BTC Backtest Hub" },
   },
 } satisfies Record<string, CaseStudy>;
@@ -118,7 +114,7 @@ export function CaseStudyPage({ projectKey }: { projectKey: keyof typeof caseStu
   const localize = (text: LocalizedText) => (sv ? text.sv : text.en);
 
   return (
-    <main className={`case-study case-study-${project.style} case-accent-${project.accent}`}>
+    <main className={`case-study case-accent-${project.accent}`}>
       <div className="page-shell case-study-shell">
         <Link className="case-back-link" href="/arbete">
           <ArrowLeft aria-hidden="true" /> {sv ? "Tillbaka till arbete" : "Back to work"}
@@ -126,8 +122,8 @@ export function CaseStudyPage({ projectKey }: { projectKey: keyof typeof caseStu
 
         <section className="case-study-hero">
           <div className="case-study-copy">
-            <Eyebrow>{localize(project.type)}</Eyebrow>
             <h1>{project.title}</h1>
+            <p className="case-study-kind">{localize(project.type)}</p>
             <p>{localize(project.lead)}</p>
             {project.externalUrl ? (
               <a className="button button-outline case-site-link" href={project.externalUrl} target="_blank" rel="noreferrer">
@@ -142,15 +138,11 @@ export function CaseStudyPage({ projectKey }: { projectKey: keyof typeof caseStu
               alt={localize(project.imageAlt)}
               width={1500}
               height={920}
-              sizes="(max-width: 640px) min(540px, calc(100vw - 26px)), (max-width: 900px) min(760px, calc(100vw - 32px)), min(58vw, 840px)"
+              preload
+              loading="eager"
+              fetchPriority="high"
+              sizes="(max-width: 640px) calc(100vw - 26px), (max-width: 900px) calc(100vw - 42px), min(62vw, 900px)"
             />
-            {project.style === "product" ? (
-              <div className="case-product-metrics" aria-label={sv ? "Exempelresultat" : "Example results"}>
-                <span><small>{sv ? "Avkastning" : "Return"}</small><strong>+184.6%</strong></span>
-                <span><small>{sv ? "Träffsäkerhet" : "Win rate"}</small><strong>61.8%</strong></span>
-                <span><small>{sv ? "Största nedgång" : "Max drawdown"}</small><strong>−12.4%</strong></span>
-              </div>
-            ) : null}
             <figcaption>{localize(project.caption)}</figcaption>
           </figure>
         </section>
@@ -164,34 +156,32 @@ export function CaseStudyPage({ projectKey }: { projectKey: keyof typeof caseStu
           ))}
         </dl>
 
-        <section className="case-statement">
-          <p>{localize(project.statement)}</p>
-        </section>
-
-        <section className="case-chapters">
-          {project.chapters.map((chapter, index) => (
-            <article key={chapter.title.en}>
-              <span>0{index + 1}</span>
-              <h2>{localize(chapter.title)}</h2>
-              <p>{localize(chapter.text)}</p>
-            </article>
-          ))}
+        <section className="case-story">
+          <p className="case-statement">{localize(project.statement)}</p>
+          <div className="case-chapters">
+            {project.chapters.map((chapter) => (
+              <article key={chapter.title.en}>
+                <h2>{localize(chapter.title)}</h2>
+                <p>{localize(chapter.text)}</p>
+              </article>
+            ))}
+          </div>
         </section>
 
         <div className="case-service-link">
           <Link className="text-link" href="/tjanster">
-            {sv ? "Läs om webbutveckling och webbdesign" : "Explore web development and design services"} <Arrow />
+            {sv ? "Läs om mina tjänster inom webbutveckling och webbdesign" : "Explore web development and design services"} <Arrow />
           </Link>
         </div>
 
         <nav className="case-next" aria-label={sv ? "Nästa case" : "Next case"}>
           <span>{sv ? "Nästa case" : "Next case"}</span>
-          <Link href={project.next.href}>{project.next.title} →</Link>
+          <Link href={project.next.href}>{project.next.title}</Link>
         </nav>
 
         <CtaStrip
-          title={{ sv: "Vill du skapa något lika genomtänkt?", en: "Want to create something equally considered?" }}
-          text={{ sv: "Berätta om din idé så tar vi nästa steg tillsammans.", en: "Tell me about your idea and let's take the next step together." }}
+          title={{ sv: "Vill du ha hjälp med en webbplats eller webbapp?", en: "Need help with a website or web app?" }}
+          text={{ sv: "Berätta vad du behöver. Jag svarar vanligtvis inom 24 timmar.", en: "Tell me what you need. I usually reply within 24 hours." }}
         />
       </div>
     </main>

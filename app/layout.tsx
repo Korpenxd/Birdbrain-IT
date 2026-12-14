@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { SiteShell } from "./components/site-shell";
 import { absoluteUrl, DEFAULT_DESCRIPTION, DEFAULT_SOCIAL_IMAGE, JsonLd, SITE_NAME, SITE_ORIGIN } from "./lib/seo";
 import "./globals.css";
+import "./components.css";
 
 const themeBootstrap = `
   (() => {
