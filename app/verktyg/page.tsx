@@ -405,7 +405,7 @@ function ToolGraphic({
 function ToolAction({ tool, sv }: { tool: Tool; sv: boolean }) {
   return (
     <a
-      className="tool-directory-action"
+      className="button button-primary tool-directory-action"
       href={tool.href}
       target="_blank"
       rel="noopener noreferrer"
@@ -471,7 +471,7 @@ export default function ToolsPage() {
           title={{ sv: "Vill du ha hjälp med nästa steg?", en: "Want help with the next step?" }}
           text={{
             sv: "Ta med planen eller analysen till ett samtal så går vi igenom vad som är viktigast att göra först.",
-            en: "Bring your plan or analysis to a conversation and we’ll identify what matters most to tackle first.",
+            en: "Bring your plan or analysis to a conversation and we’ll work out what to do first.",
           }}
         />
       </div>

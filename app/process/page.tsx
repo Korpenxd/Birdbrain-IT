@@ -6,9 +6,9 @@ import { Arrow, CtaStrip, Raven, useLanguage } from "../components/site-shell";
 
 const steps: Array<{ sv: [string, string]; en: [string, string] }> = [
   { sv: ["Vi pratar", "Du berättar om företaget, vad du vill uppnå och vad som inte fungerar i dag."], en: ["We talk", "You tell me about your business, what you want to achieve and what isn’t working today."] },
-  { sv: ["Plan och offert", "Du får en plan och en offert där det står vad som ska byggas och vad det kostar."], en: ["Plan and quote", "You get a plan and a quote that say what will be built and what it costs."] },
-  { sv: ["Design och utveckling", "Jag designar, bygger och testar. Du ser hur det växer fram och säger till när något behöver ändras."], en: ["Design and development", "I design, build and test. You see the work as it takes shape and tell me when something needs to change."] },
-  { sv: ["Lansering och uppföljning", "Vi går igenom allt tillsammans och lanserar. Jag finns kvar om du behöver hjälp efteråt."], en: ["Launch and follow-up", "We go through everything together and launch. I’m still around if you need help afterwards."] },
+  { sv: ["Plan och offert", "Du får en plan och en offert där det står vad som ska byggas och vad det kostar."], en: ["Plan and quote", "You get a plan and a quote that set out what will be built and what it will cost."] },
+  { sv: ["Design och utveckling", "Jag designar, bygger och testar. Du ser hur det växer fram och säger till när något behöver ändras."], en: ["Design and development", "I design, build and test. You follow the work as it takes shape and tell me if something needs to change."] },
+  { sv: ["Lansering och uppföljning", "Vi går igenom allt tillsammans och lanserar. Jag finns kvar om du behöver hjälp efteråt."], en: ["Launch and follow-up", "We go through everything together, and then I launch the site. I’m here if you need help afterwards."] },
 ];
 
 export default function ProcessPage() {
@@ -19,7 +19,7 @@ export default function ProcessPage() {
       <section className="inner-hero with-art raven-return-section">
         <div>
           <h1>{sv ? "Så går ett projekt till" : "How a project works"}</h1>
-          <p>{sv ? "Fyra steg från första samtalet till lansering. Du har kontakt med mig i alla fyra." : "Four steps from the first conversation to launch. You deal with me in all four."}</p>
+          <p>{sv ? "Fyra steg från första samtalet till lansering. Du har kontakt med mig i alla fyra." : "Four steps from the first conversation to launch. You’re in contact with me throughout."}</p>
         </div>
         <Raven
           compact

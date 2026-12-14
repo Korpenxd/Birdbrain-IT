@@ -58,6 +58,12 @@ const packageFeatures = [
   },
 ];
 
+// The two differences that usually decide the choice, shown before the full packages on phones.
+const keyDifferences = [
+  { sv: ["Antal sidor", "Upp till 5", "Upp till 10"], en: ["Pages", "Up to 5", "Up to 10"] },
+  { sv: ["Redigera själv", "Ingår inte", "Utvalda delar"], en: ["Edit it yourself", "Not included", "Selected parts"] },
+];
+
 const comparison = [
   ["Antal sidor", "Upp till 5", "Upp till 10", "Number of pages", "Up to 5", "Up to 10"],
   ["Unik design", "Ja", "Ja", "Unique design", "Yes", "Yes"],
@@ -117,13 +123,40 @@ export default function PackagePage() {
         <p>
           {sv
             ? "Två paket för småföretag som vill ha en professionell webbplats utan otydliga offerter. Du vet från början vad som ingår, vad det kostar och hur projektet går till."
-            : "Two packages for small businesses that want a professional website without an unclear quotation process. You know from the start what is included, what it costs and how the project works."}
+            : "Two packages for small businesses that want a professional website without vague quotes. You know from the start what is included, what it costs and how the project works."}
         </p>
       </section>
 
+      <table className="package-glance">
+        <caption>{sv ? "Paketen i korthet" : "The packages at a glance"}</caption>
+        <thead>
+          <tr>
+            <td />
+            {WEBSITE_PACKAGES.map((item) => (
+              <th scope="col" key={item.id}>
+                {sv ? item.name.sv : item.name.en}
+                <span>{item.priceExVat} {sv ? "exkl. moms" : "excl. VAT"}</span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {keyDifferences.map((row) => {
+            const [label, base, plus] = sv ? row.sv : row.en;
+            return (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td>{base}</td>
+                <td>{plus}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
       <section className="package-grid" aria-label={sv ? "Webbpaket" : "Website packages"}>
         {WEBSITE_PACKAGES.map((item, index) => (
-          <article className="package-card" key={item.id}>
+          <article className={`package-card package-card-${index === 0 ? "base" : "plus"}`} key={item.id}>
             <div className="package-card-heading">
               <h2>{sv ? item.name.sv : item.name.en}</h2>
               <p className="package-card-for">{index === 0 ? (sv ? "För en tydlig företagswebbplats" : "For a clear business website") : (sv ? "För mer innehåll och egen redigering" : "For more content and editing access")}</p>
@@ -143,7 +176,7 @@ export default function PackagePage() {
 
       <section className="package-principle package-section">
         <h2>{sv ? "Priset är fast, designen är din egen" : "The price is fixed, the design is your own"}</h2>
-        <p>{sv ? "Det fasta priset bestämmer omfattning, funktioner och kostnad. Utseendet bestämmer vi utifrån ditt företag, ditt innehåll, din målgrupp och dina mål. Jag återanvänder inte samma layout från kund till kund." : "The fixed price sets the scope, functionality and cost. The look is shaped around your business, your content, your audience and your goals. I don’t reuse the same layout from client to client."}</p>
+        <p>{sv ? "Det fasta priset bestämmer omfattning, funktioner och kostnad. Utseendet bestämmer vi utifrån ditt företag, ditt innehåll, din målgrupp och dina mål. Jag återanvänder inte samma layout från kund till kund." : "The fixed price sets the scope, the features and the cost. The design is shaped by your business, content, audience and goals. I don’t reuse the same layout from client to client."}</p>
       </section>
 
       <section className="package-section" aria-labelledby="comparison-title">

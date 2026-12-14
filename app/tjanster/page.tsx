@@ -12,18 +12,18 @@ type Service = {
 
 const services: Service[] = [
   {
-    sv: ["Webbplatser", "En ny webbplats för företaget eller förbättringar av den du har. Den ska ladda snabbt, fungera på alla skärmar och vara enkel att uppdatera."],
-    en: ["Websites", "A new website for your business or improvements to the one you have. It should load quickly, work on every screen and be easy to update."],
+    sv: ["Webbplatser", "En ny webbplats för företaget eller förbättringar av den du har. Den ska ladda snabbt och fungera på alla skärmar. Att du kan redigera utvalda delar själv ingår i Webbpaket Plus. I andra projekt kommer vi överens om det innan jag börjar."],
+    en: ["Websites", "A new website for your business or improvements to the one you have. It should load quickly and work on every screen. Being able to edit selected parts yourself is included in Website Package Plus. In other projects we agree on it before I start."],
     link: { href: "/paket", sv: "Se webbpaket med fast pris", en: "View fixed-price website packages" },
   },
   {
     sv: ["Webbappar", "Verktyg som körs i webbläsaren och är byggda för hur du faktiskt arbetar. Till exempel för att samla in, räkna på eller följa upp data."],
-    en: ["Web apps", "Tools that run in the browser, built around the way you actually work. For example to collect, calculate or follow up on data."],
+    en: ["Web apps", "Tools that run in the browser, built around the way you actually work. They might collect data, run calculations or help you follow up."],
     link: { href: "/arbete/btc-backtest-hub", sv: "Se webbappen BTC Backtest Hub", en: "See the BTC Backtest Hub web app" },
   },
   {
     sv: ["E-handel", "Webbutiker som är enkla för dig att sköta och där det är tryggt och smidigt för kunden att handla."],
-    en: ["E-commerce", "Online stores that are simple for you to manage, where buying is safe and smooth for the customer."],
+    en: ["E-commerce", "Online stores that are simple for you to run and safe and easy for your customers to buy from."],
   },
   {
     sv: ["Design och UX", "Struktur, navigering och ett eget visuellt uttryck, så att besökaren förstår vad du erbjuder och vad nästa steg är."],
@@ -36,7 +36,7 @@ const services: Service[] = [
   },
   {
     sv: ["Rådgivning", "Ett tekniskt bollplank när du ska välja lösning, plattform eller nästa steg."],
-    en: ["Consulting", "Someone technical to talk to when you are choosing a solution, a platform or the next step."],
+    en: ["Consulting", "A technical sounding board when you are choosing a solution, a platform or the next step."],
   },
 ];
 

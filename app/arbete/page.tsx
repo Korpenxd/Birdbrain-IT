@@ -20,7 +20,7 @@ export default function WorkPage() {
           compact
           variant="work"
           asset="/images/raven-about-heart.svg"
-          priority
+          afterContent
           label={sv ? "Neonraven med ett hjärta" : "Neon raven with a heart"}
         />
       </section>
@@ -37,8 +37,8 @@ export default function WorkPage() {
             title="Pixelmagi"
             description={
               sv
-                ? "En varm bröllopsportfolio där fotografens bilder och personlighet bär hela webbplatsen."
-                : "A warm wedding portfolio carried by the photographer’s images and personality."
+                ? "En varm webbplats för bröllopsfoto, med stora bilder och en kort väg till kontakt."
+                : "A warm wedding photography website with large images and a short route to getting in touch."
             }
             stack="Next.js, Supabase"
           />
@@ -52,10 +52,10 @@ export default function WorkPage() {
             title="Pixelmani"
             description={
               sv
-                ? "Ett avskalat fotogalleri. I adminläget är det enkelt att lägga till, sortera och hantera bilder."
-                : "A pared-back photo gallery, with a simple admin area for uploading and organising new work."
+                ? "En avskalad webbplats för en fotograf i Alingsås, med bildgalleri, priser och ett eget adminläge för bilderna."
+                : "A pared-back website for a photographer in Alingsås, with a gallery, prices and an admin area for managing the photos."
             }
-            stack="Next.js, Supabase"
+            stack="Next.js, PHP, MySQL"
           />
         </div>
         <div id="btc">
@@ -67,10 +67,10 @@ export default function WorkPage() {
             title="BTC Backtest Hub"
             description={
               sv
-                ? "Ett analysverktyg där kryptohandlare dokumenterar observationer och testar om mönstren håller. All data sparas lokalt."
-                : "An analysis tool where crypto traders log observations and test whether the patterns hold up. All data is stored locally."
+                ? "Ett analysverktyg där kryptohandlare dokumenterar observationer och testar om mönstren håller. Datan stannar i webbläsaren."
+                : "An analysis tool where crypto traders log what they see and test whether the patterns hold up. The data stays in the browser."
             }
-            stack="Next.js, TypeScript"
+            stack={sv ? "React, TypeScript, Vite och IndexedDB" : "React, TypeScript, Vite and IndexedDB"}
           />
         </div>
       </section>

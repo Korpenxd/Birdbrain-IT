@@ -1,7 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import { CtaStrip, useLanguage } from "../components/site-shell";
+import Link from "next/link";
+
+import { Arrow, CtaStrip, useLanguage } from "../components/site-shell";
 import { brandIcons, type BrandIcon } from "../components/brand-icons";
 import { getPageRavenNetwork } from "../components/raven-networks";
 
@@ -223,13 +225,21 @@ export default function AboutPage() {
           <p>
             {sv
               ? "Ett projekt börjar med att jag förstår vad du vill uppnå och vilka som ska använda det. Du har direktkontakt med mig hela vägen, från första samtalet till leverans."
-              : "A project starts with me understanding what you want to achieve and who will use it. You work directly with me all the way, from our first conversation to delivery."}
+              : "Every project starts with understanding what you want to achieve and who will use it. You work directly with me all the way, from our first conversation to delivery."}
           </p>
           <p>
             {sv
-              ? "Jag använder AI som ett av mina verktyg när jag utvecklar. Det tar hand om en del av rutinarbetet, så att mer av tiden kan gå till design, testning och detaljer. Jag granskar resultatet och ansvarar för det jag levererar."
-              : "AI is one of the tools I use when I develop. It handles some of the routine work, so more of the time can go to design, testing and details. I review the result and take responsibility for what I deliver."}
+              ? "Jag använder AI som ett av mina verktyg när jag utvecklar. Det är fortfarande jag som ansvarar för det jag levererar."
+              : "AI is one of the tools I use when I develop. I’m still the one responsible for what I deliver."}
           </p>
+          <div className="link-row">
+            <Link className="text-link" href="/tjanster">
+              {sv ? "Vad jag kan hjälpa till med" : "What I can help with"} <Arrow />
+            </Link>
+            <Link className="text-link" href="/insikter">
+              {sv ? "Läs mina texter" : "Read my articles"} <Arrow />
+            </Link>
+          </div>
         </div>
         <div className="about-wireframe-raven" aria-hidden="true">
           <AboutRavenArtwork />

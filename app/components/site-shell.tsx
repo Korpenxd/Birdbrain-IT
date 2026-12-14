@@ -8,6 +8,7 @@ import { MoonStar, SunMedium } from "lucide-react";
 import {
   createContext,
   type FormEvent,
+  type MouseEvent,
   type ReactNode,
   useContext,
   useEffect,
@@ -31,14 +32,17 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 const navigation = [
   { href: "/", sv: "Hem", en: "Home" },
-  { href: "/tjanster", sv: "Tjänster", en: "Services" },
-  { href: "/paket", sv: "Paket", en: "Packages" },
   { href: "/arbete", sv: "Arbete", en: "Work" },
-  { href: "/om-mig", sv: "Om mig", en: "About" },
+  { href: "/paket", sv: "Paket", en: "Packages" },
   { href: "/process", sv: "Process", en: "Process" },
+  { href: "/om-mig", sv: "Om mig", en: "About me" },
+  { href: "/kontakt", sv: "Kontakt", en: "Contact" },
+];
+
+const footerNavigation = [
+  { href: "/tjanster", sv: "Tjänster", en: "Services" },
   { href: "/insikter", sv: "Insikter", en: "Insights" },
   { href: "/verktyg", sv: "Verktyg", en: "Tools" },
-  { href: "/kontakt", sv: "Kontakt", en: "Contact" },
 ];
 
 export function useLanguage() {
@@ -108,7 +112,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
           {lang === "sv" ? "Hoppa till innehåll" : "Skip to content"}
         </a>
         <SiteHeader theme={theme} setTheme={updateTheme} />
-        <div className="site-main-content" id="main-content">{children}</div>
+        <div className="site-main-content" id="main-content" tabIndex={-1}>{children}</div>
         <SiteFooter />
       </div>
     </LanguageContext.Provider>
@@ -119,38 +123,108 @@ function SiteHeader({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme
   const pathname = usePathname();
   const { lang, setLang } = useLanguage();
   const [open, setOpen] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // The path the menu was opened on. Cleared when the menu is dismissed without navigating.
+  const openedOnPath = useRef<string | null>(null);
+
+  function openMenu() {
+    openedOnPath.current = pathname;
+    setOpen(true);
+  }
+
+  function dismissMenu() {
+    openedOnPath.current = null;
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  function followLink(event: MouseEvent<HTMLAnchorElement>, href: string) {
+    // A modified click opens another tab, so the menu stays as it is here.
+    if (!open || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (href === pathname) dismissMenu();
+    else setOpen(false);
+  }
 
   useEffect(() => {
-    if (!open) return;
+    const header = headerRef.current;
+    if (!open || !header) return;
 
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+    const background = Array.from(header.parentElement?.children ?? [])
+      .filter((element) => element !== header);
+    const getControls = () =>
+      Array.from(header.querySelectorAll<HTMLElement>("a[href], button"))
+        .filter((element) => element.getClientRects().length > 0);
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        openedOnPath.current = null;
+        setOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      // Every step is handled here, because Safari skips links by default and would leave the menu.
+      event.preventDefault();
+      const controls = getControls();
+      const index = controls.findIndex((element) => element === document.activeElement);
+      const next = event.shiftKey
+        ? (index <= 0 ? controls.length : index) - 1
+        : (index + 1) % controls.length;
+      controls[next]?.focus();
     }
 
+    // The trigger does not exist on wide screens, so focus moves to the logo if it would be lost.
     function closeOnDesktop(event: MediaQueryListEvent) {
-      if (event.matches) setOpen(false);
+      if (!event.matches) return;
+      openedOnPath.current = null;
+      setOpen(false);
+      window.requestAnimationFrame(() => {
+        const current = document.activeElement;
+        if (current === document.body || !current?.getClientRects().length) {
+          header?.querySelector<HTMLElement>(".wordmark")?.focus();
+        }
+      });
     }
 
     const desktopQuery = window.matchMedia("(min-width: 901px)");
     document.body.classList.add("mobile-menu-open");
-    window.addEventListener("keydown", closeOnEscape);
+    background.forEach((element) => element.setAttribute("inert", ""));
+    header.querySelector<HTMLElement>(
+      ".main-nav > a[aria-current], .main-nav:not(:has(> a[aria-current])) > a",
+    )?.focus({ preventScroll: true });
+    window.addEventListener("keydown", handleKeyDown);
     desktopQuery.addEventListener("change", closeOnDesktop);
 
     return () => {
       document.body.classList.remove("mobile-menu-open");
-      window.removeEventListener("keydown", closeOnEscape);
+      background.forEach((element) => element.removeAttribute("inert"));
+      window.removeEventListener("keydown", handleKeyDown);
       desktopQuery.removeEventListener("change", closeOnDesktop);
     };
   }, [open]);
 
+  // After navigating from the menu, continue from the top of the new page.
+  useEffect(() => {
+    if (openedOnPath.current === null || openedOnPath.current === pathname) return;
+    if (open) {
+      queueMicrotask(() => setOpen(false));
+      return;
+    }
+    openedOnPath.current = null;
+    document.getElementById("main-content")?.focus({ preventScroll: true });
+  }, [open, pathname]);
+
   return (
-    <header className={`site-header${open ? " menu-open" : ""}`}>
+    <header className={`site-header${open ? " menu-open" : ""}`} ref={headerRef}>
       <div className="header-inner page-shell">
         <Link
           className="wordmark"
           href="/"
           aria-label={lang === "sv" ? "Birdbrain IT, till startsidan" : "Birdbrain IT, home"}
-          onClick={() => setOpen(false)}
+          onClick={(event) => followLink(event, "/")}
         >
           Birdbrain IT
         </Link>
@@ -159,8 +233,9 @@ function SiteHeader({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme
           id="site-navigation"
           aria-label={lang === "sv" ? "Huvudmeny" : "Main menu"}
         >
+          <div className="mobile-nav-backdrop" aria-hidden="true" />
           <div className="mobile-nav-path" aria-hidden="true">
-            <svg viewBox="0 0 48 480" preserveAspectRatio="none" focusable="false">
+            <svg viewBox="0 0 48 360" preserveAspectRatio="none" focusable="false">
               <defs>
                 <linearGradient id="mobile-nav-gradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor="#20d8ff" />
@@ -170,7 +245,7 @@ function SiteHeader({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme
               </defs>
               <polyline
                 pathLength={1}
-                points="31,30 13,90 32,150 14,210 31,270 13,330 31,390 13,450"
+                points="31,30 13,90 32,150 14,210 31,270 13,330"
               />
             </svg>
           </div>
@@ -182,7 +257,7 @@ function SiteHeader({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme
                 href={item.href}
                 key={item.href}
                 aria-current={active ? "page" : undefined}
-                onClick={() => setOpen(false)}
+                onClick={(event) => followLink(event, item.href)}
               >
                 {lang === "sv" ? item.sv : item.en}
               </Link>
@@ -209,7 +284,8 @@ function SiteHeader({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme
         <button
           className={`menu-button ${open ? "is-open" : ""}`}
           type="button"
-          onClick={() => setOpen((current) => !current)}
+          ref={triggerRef}
+          onClick={open ? dismissMenu : openMenu}
           aria-expanded={open}
           aria-controls="site-navigation"
           aria-label={open
@@ -281,19 +357,31 @@ function LanguageToggle({
 }
 
 function SiteFooter() {
+  const pathname = usePathname();
   const { lang } = useLanguage();
   return (
     <footer className="site-footer page-shell">
       <Link className="wordmark" href="/">
         Birdbrain IT
       </Link>
+      <nav className="footer-nav" aria-label={lang === "sv" ? "Fler sidor" : "More pages"}>
+        {footerNavigation.map((item) => (
+          <Link
+            href={item.href}
+            key={item.href}
+            aria-current={pathname === item.href ? "page" : undefined}
+          >
+            {lang === "sv" ? item.sv : item.en}
+          </Link>
+        ))}
+      </nav>
+      <a className="footer-email" href="mailto:Hello@birdbrain.it">Hello@birdbrain.it</a>
       <p>
         © {new Date().getFullYear()} Birdbrain IT.{" "}
         <span className="site-footer-location-copy">
           {lang === "sv" ? "Byggt med omtanke i Alingsås." : "Thoughtfully built in Alingsås."}
         </span>
       </p>
-      <a href="mailto:Hello@birdbrain.it">Hello@birdbrain.it</a>
     </footer>
   );
 }
@@ -537,6 +625,7 @@ export function Raven({
   variant = "home",
   hero = false,
   priority = false,
+  afterContent = false,
   asset = "/images/ruven.svg",
   emoteAsset,
   processGears = false,
@@ -546,6 +635,8 @@ export function Raven({
   variant?: RavenVariant;
   hero?: boolean;
   priority?: boolean;
+  /** Load at once, but let the page’s main image go first. */
+  afterContent?: boolean;
   asset?: string;
   emoteAsset?: string;
   processGears?: boolean;
@@ -569,9 +660,9 @@ export function Raven({
         alt=""
         width={usesOriginalRaven ? "1204" : "1254"}
         height={usesOriginalRaven ? "1306" : "1254"}
-        loading={priority ? "eager" : "lazy"}
+        loading={priority || afterContent ? "eager" : "lazy"}
         decoding="async"
-        fetchPriority={priority ? "high" : "auto"}
+        fetchPriority={priority ? "high" : afterContent ? "low" : "auto"}
         draggable={false}
       />
       {processGears ? (
@@ -647,18 +738,17 @@ export function ProjectCard({
   const { lang } = useLanguage();
   const sv = lang === "sv";
   const imageSizes = layout === "feature"
-    ? "(max-width: 640px) calc(100vw - 26px), (max-width: 1180px) 62vw, 900px"
-    : "(max-width: 640px) calc(100vw - 26px), (max-width: 1484px) 48vw, 690px";
+    ? "(max-width: 640px) min(540px, calc(100vw - 26px)), (max-width: 1180px) calc(60.5vw - 24px), min(900px, calc(96vw - 314px))"
+    : "(max-width: 640px) min(540px, calc(100vw - 26px)), min(690px, calc(49vw - 28px))";
   return (
     <article className={`project project-${layout}`}>
       <div className="project-media">
         <Image
           src={image}
           alt=""
-          width={1500}
-          height={920}
+          width={1920}
+          height={1080}
           sizes={imageSizes}
-          preload={priority}
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
         />
@@ -683,6 +773,8 @@ function autoResizeTextarea(textarea: HTMLTextAreaElement) {
   textarea.style.height = `${textarea.scrollHeight}px`;
 }
 
+type ContactField = "name" | "email" | "message";
+
 export function ContactForm() {
   const { lang, setLang } = useLanguage();
   const sv = lang === "sv";
@@ -692,6 +784,38 @@ export function ContactForm() {
   const [submitState, setSubmitState] = useState<
     "idle" | "sending" | "success" | "error"
   >("idle");
+
+  const [invalidFields, setInvalidFields] = useState<ContactField[]>([]);
+
+  function markInvalid(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const field = event.target as HTMLInputElement | HTMLTextAreaElement;
+    const name = field.name as ContactField;
+    setInvalidFields((current) => (current.includes(name) ? current : [...current, name]));
+    // The browser reports every invalid field in order; focus goes to the first one.
+    if (form.querySelector(":invalid") === field) field.focus();
+  }
+
+  function clearInvalid(event: FormEvent<HTMLFormElement>) {
+    const field = event.target as HTMLInputElement | HTMLTextAreaElement;
+    if (field.validity.valid) {
+      setInvalidFields((current) => current.filter((name) => name !== field.name));
+    }
+  }
+
+  const fieldErrors: Record<ContactField, string> = {
+    name: sv ? "Skriv ditt namn." : "Enter your name.",
+    email: sv ? "Skriv en e-postadress, till exempel du@exempel.se." : "Enter an email address, for example you@example.com.",
+    message: sv ? "Skriv några ord om projektet, minst 10 tecken." : "Write a few words about the project, at least 10 characters.",
+  };
+  const fieldState = (name: ContactField) => ({
+    "aria-invalid": invalidFields.includes(name) || undefined,
+    "aria-describedby": invalidFields.includes(name) ? `contact-${name}-error` : undefined,
+  });
+  const fieldError = (name: ContactField) => invalidFields.includes(name)
+    ? <span className="field-error" id={`contact-${name}-error`}>{fieldErrors[name]}</span>
+    : null;
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -748,7 +872,13 @@ export function ContactForm() {
   }
 
   return (
-    <form className="contact-form" onSubmit={handleSubmit}>
+    <form
+      className="contact-form"
+      onSubmit={handleSubmit}
+      onInvalidCapture={markInvalid}
+      onInput={clearInvalid}
+      aria-busy={submitState === "sending"}
+    >
       {selectedPackageId && (
         <div className="contact-package-context" role="status">
           <span>{sv ? "Valt paket" : "Selected package"}</span>
@@ -759,6 +889,7 @@ export function ContactForm() {
           </strong>
         </div>
       )}
+      <div className="field">
       <label>
         {sv ? "Namn" : "Name"}
         <input
@@ -769,9 +900,13 @@ export function ContactForm() {
           minLength={2}
           maxLength={100}
           required
+          {...fieldState("name")}
         />
       </label>
+      {fieldError("name")}
+      </div>
 
+      <div className="field">
       <label>
         {sv ? "E-post" : "Email"}
         <input
@@ -781,9 +916,13 @@ export function ContactForm() {
           autoComplete="email"
           maxLength={254}
           required
+          {...fieldState("email")}
         />
       </label>
+      {fieldError("email")}
+      </div>
 
+      <div className="field">
       <label>
         {sv ? "Berätta om ditt projekt" : "Tell me about your project"}
         <textarea
@@ -799,8 +938,11 @@ export function ContactForm() {
           minLength={10}
           maxLength={5000}
           required
+          {...fieldState("message")}
         />
       </label>
+      {fieldError("message")}
+      </div>
 
       {/* Honeypot for simple spam protection */}
       <label className="contact-honeypot" aria-hidden="true">
@@ -819,7 +961,10 @@ export function ContactForm() {
         disabled={submitState === "sending"}
       >
         {submitState === "sending" ? (
-          sv ? "Skickar..." : "Sending..."
+          <>
+            <span className="button-spinner" aria-hidden="true" />
+            {sv ? "Skickar…" : "Sending…"}
+          </>
         ) : (
           sv ? "Skicka meddelande" : "Send message"
         )}

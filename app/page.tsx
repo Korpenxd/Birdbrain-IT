@@ -9,11 +9,11 @@ import { WEBSITE_PACKAGES } from "./lib/packages";
 const services = [
   {
     sv: ["Webbplatser", "En ny webbplats för företaget, eller ett lyft för den du redan har."],
-    en: ["Websites", "A new website for your business, or a better version of the one you have."],
+    en: ["Websites", "A new website for your business, or improvements to the one you have."],
   },
   {
     sv: ["Webbappar", "Egna verktyg i webbläsaren som tar över manuellt arbete."],
-    en: ["Web apps", "Custom tools in the browser that take over manual work."],
+    en: ["Web apps", "Custom browser-based tools that replace manual work."],
   },
   {
     sv: ["E-handel", "Webbutiker som är enkla att sköta och går att bygga ut."],
@@ -21,13 +21,13 @@ const services = [
   },
   {
     sv: ["Design och UX", "Form och struktur som gör det lätt att hitta rätt."],
-    en: ["Design and UX", "Design and structure that help visitors find their way."],
+    en: ["Design and UX", "Design and structure that make it easy to find things."],
   },
 ];
 
 const packageScope = [
   { sv: "Upp till 5 sidor", en: "Up to 5 pages" },
-  { sv: "Upp till 10 sidor och egen redigering av utvalda delar", en: "Up to 10 pages, with selected parts you can edit yourself" },
+  { sv: "Upp till 10 sidor och egen redigering av utvalda delar", en: "Up to 10 pages, and you can edit selected parts yourself" },
 ];
 
 export default function Home() {
@@ -73,8 +73,8 @@ export default function Home() {
             title="Pixelmagi"
             description={
               sv
-                ? "Webbplats för en bröllopsfotograf i Alingsås. Bilderna får ta plats och vägen till en bokningsförfrågan är kort."
-                : "Website for a wedding photographer in Alingsås. The photographs take the space, and it’s a short step to an enquiry."
+                ? "Webbplats för en bröllopsfotograf i Alingsås. Bilderna får ta plats och vägen till kontakt är kort."
+                : "Website for a wedding photographer in Alingsås. The photographs come first, and getting in touch is never far away."
             }
           />
           <ProjectCard
@@ -84,8 +84,8 @@ export default function Home() {
             title="Pixelmani"
             description={
               sv
-                ? "Fotografisk portfolio med eget adminläge för att lägga upp nya bilder."
-                : "Photography portfolio with its own admin area for adding new images."
+                ? "Webbplats för en fotograf, med bildgalleri, priser och ett eget adminläge för bilderna."
+                : "Website for a photographer, with a gallery, prices and an admin area for managing the photos."
             }
           />
           <ProjectCard
@@ -162,12 +162,12 @@ export default function Home() {
           <p>
             {sv
               ? "Det är jag som svarar på mejlen, ritar, kodar och lanserar. Du slipper mellanhänder och vet alltid vem du ska fråga."
-              : "I answer the emails, design, write the code and launch the site. There is nobody in between, and you always know who to ask."}
+              : "I answer the emails, design the site, write the code and launch it. There are no middlemen, and you always know who to ask."}
           </p>
           <p>
             {sv
-              ? "Jag tar hjälp av AI när jag utvecklar. Besluten om design, kod och kvalitet är mina."
-              : "I use AI tools when I develop. The decisions about design, code and quality are mine."}
+              ? "Jag tar hjälp av AI när jag utvecklar. Ansvaret för resultatet är mitt."
+              : "I use AI tools when I develop. Responsibility for the result is mine."}
           </p>
           <div className="link-row">
             <Link className="text-link" href="/om-mig">
