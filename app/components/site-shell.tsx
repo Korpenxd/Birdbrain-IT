@@ -788,6 +788,46 @@ export function ProjectCard({
   );
 }
 
+const CONTACT_EMAIL = "Hello@birdbrain.it";
+
+// Builds the text a visitor can paste into their own email when sending fails.
+// It stays in the page and the clipboard: it is never put in a URL or logged.
+function composeEnquiryCopy(form: HTMLFormElement, sv: boolean, packageName?: string) {
+  const data = new FormData(form);
+  const value = (key: string) => String(data.get(key) ?? "").trim();
+  return [
+    `${sv ? "Namn" : "Name"}: ${value("name")}`,
+    `${sv ? "E-post" : "Email"}: ${value("email")}`,
+    ...(packageName ? [`${sv ? "Gäller" : "Regarding"}: ${packageName}`] : []),
+    "",
+    value("message"),
+  ].join("\n");
+}
+
+async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Older browsers, or a page without clipboard permission.
+    const helper = document.createElement("textarea");
+    helper.value = text;
+    helper.setAttribute("readonly", "");
+    helper.style.position = "fixed";
+    helper.style.opacity = "0";
+    document.body.append(helper);
+    helper.select();
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      copied = false;
+    }
+    helper.remove();
+    return copied;
+  }
+}
+
 function autoResizeTextarea(textarea: HTMLTextAreaElement) {
   textarea.style.height = "auto";
   textarea.style.height = `${textarea.scrollHeight}px`;
@@ -797,6 +837,8 @@ export function ContactForm() {
   const { lang, setLang } = useLanguage();
   const sv = lang === "sv";
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [selectedPackageId, setSelectedPackageId] = useState<WebsitePackageId | null>(null);
 
   const [submitState, setSubmitState] = useState<
@@ -828,6 +870,7 @@ export function ContactForm() {
     const data = new FormData(form);
 
     setSubmitState("sending");
+    setCopyState("idle");
 
     try {
       const response = await fetch("/api/contact", {
@@ -845,20 +888,33 @@ export function ContactForm() {
       });
 
       if (!response.ok) {
-        throw new Error("Contact request failed.");
+        throw new Error(`Contact request failed with status ${response.status}.`);
       }
 
       form.reset();
       if (messageRef.current) autoResizeTextarea(messageRef.current);
       setSubmitState("success");
     } catch (error) {
-      console.error("Contact submission failed:", error);
+      // The form keeps everything the visitor typed. Only the error type is logged.
+      console.error("Contact submission failed.", {
+        errorType: error instanceof Error ? error.name : typeof error,
+      });
       setSubmitState("error");
     }
   }
 
+  async function handleCopy() {
+    const form = formRef.current;
+    if (!form) return;
+    const selectedPackage = getWebsitePackage(selectedPackageId);
+    const copied = await copyText(
+      composeEnquiryCopy(form, sv, sv ? selectedPackage?.name.sv : selectedPackage?.name.en),
+    );
+    setCopyState(copied ? "copied" : "failed");
+  }
+
   return (
-    <form className="contact-form" onSubmit={handleSubmit}>
+    <form ref={formRef} className="contact-form" onSubmit={handleSubmit}>
       {selectedPackageId && (
         <div className="contact-package-context" role="status">
           <span>{sv ? "Valt paket" : "Selected package"}</span>
@@ -946,11 +1002,30 @@ export function ContactForm() {
       )}
 
       {submitState === "error" && (
-        <p className="form-note form-note-error" role="alert">
-          {sv
-            ? "Meddelandet kunde inte skickas. Försök igen eller mejla mig direkt."
-            : "The message could not be sent. Try again or email me directly."}
-        </p>
+        <div className="contact-fallback">
+          <p className="form-note form-note-error" role="alert">
+            {sv
+              ? "Meddelandet kunde inte skickas. Försök igen, eller mejla mig på "
+              : "The message could not be sent. Try again, or email me at "}
+            <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            {sv
+              ? ". Det du skrivit finns kvar i formuläret."
+              : ". What you wrote is still in the form."}
+          </p>
+          <button className="contact-copy" type="button" onClick={handleCopy}>
+            {sv ? "Kopiera meddelandet" : "Copy message"}
+          </button>
+          <p className="contact-copy-status" role="status">
+            {copyState === "copied" &&
+              (sv
+                ? "Kopierat. Klistra in det i ditt mejl."
+                : "Copied. Paste it into your email.")}
+            {copyState === "failed" &&
+              (sv
+                ? "Det gick inte att kopiera. Markera texten i formuläret och kopiera den själv."
+                : "Copying did not work. Select the text in the form and copy it yourself.")}
+          </p>
+        </div>
       )}
     </form>
   );

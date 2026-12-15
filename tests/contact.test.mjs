@@ -124,7 +124,9 @@ test("missing required configuration returns a safe 500 without calling Resend",
       error: "Contact form is not configured.",
     });
     assert.equal(providerRequests.length, 0);
-    assert.deepEqual(logged[0][1], ["RESEND_API_KEY", "CONTACT_TO"]);
+    assert.deepEqual(logged[0][1], {
+      variables: ["RESEND_API_KEY:missing", "CONTACT_TO:missing"],
+    });
   } finally {
     console.error = originalError;
   }
@@ -206,4 +208,155 @@ test("contact message textarea auto-resizes and preserves prefill/reset behavior
     css,
     /\.contact-form textarea\s*{[\s\S]*?overflow-y:\s*hidden;[\s\S]*?resize:\s*none;/,
   );
+});
+
+// Hardening: configuration, sender, logging ---------------------------------
+
+const secretKey = "re_SECRET_must_not_be_logged";
+const visitor = {
+  name: "Private Visitor",
+  email: "private.visitor@example.org",
+  message: "Personal enquiry text that must stay out of logs.",
+  website: "",
+};
+
+async function captureLogs(run) {
+  const logged = [];
+  const saved = { error: console.error, warn: console.warn, log: console.log, info: console.info };
+  for (const level of Object.keys(saved)) console[level] = (...values) => logged.push([level, ...values]);
+  try {
+    await run();
+  } finally {
+    Object.assign(console, saved);
+  }
+  return { logged, text: JSON.stringify(logged) };
+}
+
+function assertNoPrivateData(text) {
+  for (const value of [secretKey, visitor.name, visitor.email, visitor.message, "recipient@example.com", "sender@birdbrain.it"]) {
+    assert.ok(!text.includes(value), `log must not contain ${value}`);
+  }
+}
+
+test("the sender, recipient and Reply-To come from configuration and the visitor", async () => {
+  const response = await postContact({ ...visitor, email: "  Private.Visitor@Example.org " });
+  assert.equal(response.status, 200);
+  const sent = providerRequests[0];
+  assert.equal(sent.from, "Birdbrain IT <sender@birdbrain.it>");
+  assert.deepEqual(sent.to, ["recipient@example.com"]);
+  assert.equal(sent.reply_to, "private.visitor@example.org");
+});
+
+test("production refuses to run without CONTACT_FROM instead of using the test sender", async () => {
+  delete process.env.CONTACT_FROM;
+  const { logged, text } = await captureLogs(async () => {
+    const response = await postContact(visitor);
+    assert.equal(response.status, 500);
+    assert.deepEqual(await response.json(), { error: "Contact form is not configured." });
+  });
+  assert.equal(providerRequests.length, 0);
+  assert.deepEqual(logged[0][2], { variables: ["CONTACT_FROM:missing"] });
+  assertNoPrivateData(text);
+});
+
+test("production refuses Resend's test sender and malformed addresses", async () => {
+  const cases = [
+    [{ CONTACT_FROM: "Birdbrain IT <onboarding@resend.dev>" }, "CONTACT_FROM:test-sender"],
+    [{ CONTACT_FROM: "not an address" }, "CONTACT_FROM:invalid"],
+    [{ CONTACT_TO: "hello@birdbrain.it, other@example.com" }, "CONTACT_TO:invalid"],
+    [{ CONTACT_TO: "   " }, "CONTACT_TO:missing"],
+    [{ RESEND_API_KEY: "re_ key" }, "RESEND_API_KEY:invalid"],
+  ];
+  for (const [overrides, expected] of cases) {
+    process.env.RESEND_API_KEY = "re_test_key";
+    process.env.CONTACT_TO = "recipient@example.com";
+    process.env.CONTACT_FROM = "Birdbrain IT <sender@birdbrain.it>";
+    Object.assign(process.env, overrides);
+    const { logged, text } = await captureLogs(async () => {
+      const response = await postContact(visitor);
+      assert.equal(response.status, 500, expected);
+    });
+    assert.deepEqual(logged[0][2], { variables: [expected] });
+    assert.ok(!text.includes("re_ key"));
+  }
+  assert.equal(providerRequests.length, 0);
+});
+
+test("provider failures log only Resend's error code and status", async () => {
+  process.env.RESEND_API_KEY = secretKey;
+  providerResponse = {
+    status: 403,
+    body: {
+      name: "validation_error",
+      message: `You can only send testing emails to your own email address (owner@example.net). Key ${secretKey}`,
+      statusCode: 403,
+    },
+  };
+  const { logged, text } = await captureLogs(async () => {
+    const response = await postContact(visitor);
+    assert.equal(response.status, 502);
+  });
+  assert.equal(logged.length, 1);
+  assert.equal(logged[0][1], "[contact] provider rejected email");
+  assert.deepEqual(logged[0][2], { providerError: "validation_error", providerStatus: 403 });
+  assert.ok(!text.includes("owner@example.net"));
+  assert.ok(!text.includes("testing emails"));
+  assertNoPrivateData(text);
+});
+
+test("unexpected failures log only the error type", async () => {
+  process.env.RESEND_API_KEY = secretKey;
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new TypeError(`network down for ${visitor.email} using ${secretKey}`);
+  };
+  try {
+    const { logged, text } = await captureLogs(async () => {
+      const response = await postContact(visitor);
+      assert.ok([500, 502].includes(response.status));
+      const body = await response.json();
+      assert.ok(!JSON.stringify(body).includes(visitor.email));
+    });
+    assert.ok(logged.length >= 1);
+    assertNoPrivateData(text);
+    assert.ok(!text.includes("network down"));
+  } finally {
+    globalThis.fetch = savedFetch;
+  }
+});
+
+test("malformed and empty JSON bodies are refused without logging their content", async () => {
+  const { text } = await captureLogs(async () => {
+    assert.equal((await postContact(`{"message":"${visitor.message}"`, true)).status, 400);
+    assert.equal((await postContact("null", true)).status, 400);
+  });
+  assert.equal(providerRequests.length, 0);
+  assertNoPrivateData(text);
+});
+
+test("the honeypot still accepts silently without sending", async () => {
+  const response = await postContact({ ...visitor, website: "https://spam.example" });
+  assert.equal(response.status, 200);
+  assert.equal(providerRequests.length, 0);
+});
+
+test("the error state offers a mail link and a local copy without putting the enquiry in a URL", async () => {
+  const component = await readFile(
+    new URL("../app/components/site-shell.tsx", import.meta.url),
+    "utf8",
+  );
+  const form = component.slice(component.indexOf("const CONTACT_EMAIL"), component.indexOf("export function", component.indexOf("export function ContactForm") + 10));
+
+  assert.match(form, /className="form-note form-note-error" role="alert"/);
+  assert.match(form, /<a href=\{`mailto:\$\{CONTACT_EMAIL\}`\}>/);
+  assert.match(form, /className="contact-copy" type="button" onClick=\{handleCopy\}/);
+  assert.match(form, /className="contact-copy-status" role="status"/);
+  assert.match(form, /navigator\.clipboard\.writeText/);
+  // Nothing typed is put in a link, stored or logged.
+  assert.doesNotMatch(form, /mailto:[^"`]*\?(body|subject)=/);
+  assert.doesNotMatch(form, /encodeURIComponent/);
+  assert.doesNotMatch(form, /localStorage|sessionStorage|indexedDB/);
+  assert.doesNotMatch(form, /console\.(log|error|warn)\([^)]*(data|message|form|text)\b/);
+  // The form is only reset after a successful send.
+  assert.match(form, /if \(!response\.ok\)[\s\S]*?throw[\s\S]*?form\.reset\(\);[\s\S]*?setSubmitState\("success"\)/);
 });

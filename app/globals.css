@@ -3003,6 +3003,47 @@ img {
   font-size: 0.7rem;
 }
 
+.contact-fallback {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.contact-fallback .form-note a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.contact-form .contact-copy {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid rgba(130, 145, 175, 0.32);
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.contact-form .contact-copy:focus-visible {
+  outline: 2px solid #8fa8ff;
+  outline-offset: 3px;
+}
+
+@media (hover: hover) {
+  .contact-form .contact-copy:hover {
+    border-color: rgba(143, 168, 255, 0.7);
+  }
+}
+
+.contact-copy-status {
+  margin: 0;
+  font-size: 0.7rem;
+}
+
 .reply-note {
   display: flex;
   align-items: center;
@@ -7378,6 +7419,14 @@ html[data-theme="light"] .contact-form .form-note.form-note-success {
 
 html[data-theme="light"] .contact-form .form-note.form-note-error {
   color: #b42343;
+}
+
+html[data-theme="light"] .contact-form .contact-copy {
+  border-color: rgba(60, 72, 100, 0.35);
+}
+
+html[data-theme="light"] .contact-form .contact-copy:focus-visible {
+  outline-color: #2b5fee;
 }
 
 html[data-theme="light"] .site-footer {
