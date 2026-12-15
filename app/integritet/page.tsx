@@ -42,20 +42,20 @@ const sections: Section[] = [
         <p>När du använder kontaktformuläret eller mejlar mig behandlar jag ditt namn, din e-postadress, ditt meddelande och det du väljer att skicka med, till exempel ett valt paket eller en länk från Webbplatsplaneraren.</p>
         <ul>
           <li><strong>Varför:</strong> för att svara dig, förstå vad du behöver och ta fram en offert.</li>
-          <li><strong>Rättslig grund:</strong> om du är privatperson och frågar om ett uppdrag, åtgärder innan ett avtal på din begäran (artikel 6.1 b i dataskyddsförordningen). Om du kontaktar mig för ett företags räkning, mitt berättigade intresse av att besvara förfrågningar (artikel 6.1 f).</li>
+          <li><strong>Rättslig grund:</strong> jag arbetar med företag. Om du kontaktar mig för ett företags räkning är grunden mitt berättigade intresse av att besvara förfrågningar (artikel 6.1 f i dataskyddsförordningen). Om du har enskild firma och frågar om ett uppdrag är det åtgärder innan ett avtal på din begäran (artikel 6.1 b).</li>
           <li><strong>Hur länge:</strong> en förfrågan som inte leder till ett uppdrag sparas normalt i {months(OPERATIONAL_DEFAULTS.enquiryRetentionMonths, "sv")} efter den senaste kontakten i ärendet och raderas sedan. Leder den till ett uppdrag gäller det som står under ”Offerter och uppdrag”.</li>
         </ul>
-        <p>Förfrågningar används inte för att skicka reklam eller nyhetsbrev.</p>
+        <p>Förfrågningar används inte för att skicka reklam eller nyhetsbrev. Skriver du som privatperson svarar jag och raderar sedan förfrågan, eftersom jag just nu bara tar uppdrag från företag.</p>
       </>
     ) : (
       <>
         <p>When you use the contact form or email me, I process your name, your email address, your message and anything you choose to include, such as a selected package or a link from the Website Planner.</p>
         <ul>
           <li><strong>Why:</strong> to reply, understand what you need and prepare a quote.</li>
-          <li><strong>Legal basis:</strong> if you are a private individual asking about a project, steps taken at your request before entering into a contract (Article 6(1)(b) GDPR). If you contact me on behalf of a business, my legitimate interest in answering enquiries (Article 6(1)(f)).</li>
+          <li><strong>Legal basis:</strong> I work with businesses. If you contact me on behalf of a business, the basis is my legitimate interest in answering enquiries (Article 6(1)(f) GDPR). If you are a sole trader asking about a project, it is steps taken at your request before entering into a contract (Article 6(1)(b)).</li>
           <li><strong>How long:</strong> an enquiry that does not lead to a project is normally kept for {months(OPERATIONAL_DEFAULTS.enquiryRetentionMonths, "en")} after the last contact about it and then deleted. If it leads to a project, the section “Quotes and projects” applies.</li>
         </ul>
-        <p>Enquiries are not used to send advertising or newsletters.</p>
+        <p>Enquiries are not used to send advertising or newsletters. If you write as a private individual, I reply and then delete the enquiry, since for now I only take on work for businesses.</p>
       </>
     ),
   },
@@ -64,19 +64,19 @@ const sections: Section[] = [
     title: { sv: "Offerter och uppdrag", en: "Quotes and projects" },
     body: (lang) => lang === "sv" ? (
       <>
-        <p>För offerter och uppdrag behandlar jag kontaktuppgifter till dig eller dina kontaktpersoner, vår korrespondens, material du lämnar för projektet och uppgifter som behövs för fakturering.</p>
+        <p>Uppdrag tecknas med företag, även enskilda firmor som köper för sin verksamhet. För offerter och uppdrag behandlar jag kontaktuppgifter till dig eller dina kontaktpersoner, vår korrespondens, material du lämnar för projektet och uppgifter som behövs för fakturering.</p>
         <ul>
           <li><strong>Varför:</strong> för att lämna offert, genomföra uppdraget, hantera garanti och fakturera.</li>
-          <li><strong>Rättslig grund:</strong> avtalet med dig (artikel 6.1 b), eller mitt berättigade intresse när avtalet är med det företag du företräder (artikel 6.1 f). Bokföringen är en rättslig förpliktelse (artikel 6.1 c).</li>
+          <li><strong>Rättslig grund:</strong> avtalet med dig om du har enskild firma (artikel 6.1 b), eller mitt berättigade intresse när avtalet är med det företag du företräder (artikel 6.1 f). Bokföringen är en rättslig förpliktelse (artikel 6.1 c).</li>
           <li><strong>Hur länge:</strong> räkenskapsinformation, som fakturor och avtal, sparas i sju år efter utgången av det kalenderår då räkenskapsåret avslutades, enligt bokföringslagen. Övrig korrespondens sparas under uppdraget och därefter så länge den behövs för garanti, reklamationer eller rättsliga anspråk.</li>
         </ul>
       </>
     ) : (
       <>
-        <p>For quotes and projects, I process contact details for you or your contact people, our correspondence, material you provide for the project and the details needed for invoicing.</p>
+        <p>Contracts are made with businesses, including sole traders buying for their business. For quotes and projects, I process contact details for you or your contact people, our correspondence, material you provide for the project and the details needed for invoicing.</p>
         <ul>
           <li><strong>Why:</strong> to provide a quote, carry out the project, handle the guarantee and invoice.</li>
-          <li><strong>Legal basis:</strong> the contract with you (Article 6(1)(b)), or my legitimate interest where the contract is with the business you represent (Article 6(1)(f)). Bookkeeping is a legal obligation (Article 6(1)(c)).</li>
+          <li><strong>Legal basis:</strong> the contract with you if you are a sole trader (Article 6(1)(b)), or my legitimate interest where the contract is with the business you represent (Article 6(1)(f)). Bookkeeping is a legal obligation (Article 6(1)(c)).</li>
           <li><strong>How long:</strong> accounting records, such as invoices and contracts, are kept for seven years after the end of the calendar year in which the financial year ended, as the Swedish Bookkeeping Act requires. Other correspondence is kept during the project and afterwards for as long as it is needed for the guarantee, complaints or legal claims.</li>
         </ul>
       </>

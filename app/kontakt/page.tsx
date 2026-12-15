@@ -11,7 +11,7 @@ export default function ContactPage() {
         <div className="contact-hero-grid">
           <div>
             <h1>{sv ? "Berätta vad du behöver hjälp med" : "Tell me what you need help with"}</h1>
-            <p>{sv ? "Det räcker med några rader, du behöver inte ha en färdig plan. Jag läser alla meddelanden själv." : "A few lines are enough, and you don’t need a finished plan. I read every message myself."}</p>
+            <p>{sv ? "Det räcker med några rader, du behöver inte ha en färdig plan. Jag läser alla meddelanden själv. Jag arbetar med företag, även enskilda firmor." : "A few lines are enough, and you don’t need a finished plan. I read every message myself. I work with businesses, including sole traders."}</p>
           </div>
           <Raven
             compact

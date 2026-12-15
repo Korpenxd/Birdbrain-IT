@@ -98,6 +98,7 @@ const processSteps = [
 ] as const;
 
 const faqs = [
+  ["Arbetar du med privatpersoner?", "Nej, just nu arbetar jag bara med företag. Har du enskild firma och köper webbplatsen för din verksamhet är du varmt välkommen.", "Do you work with private individuals?", "No, for now I work only with businesses. If you are a sole trader buying the website for your business, you are very welcome."],
   ["Är webbplatsen byggd från en färdig mall?", "Nej. Det fasta priset sätter omfattningen, men designen tas fram för ditt företag, ditt innehåll och din målgrupp.", "Is the website built from a ready-made template?", "No. The fixed price defines the scope, but the design is created for your business, content and audience."],
   ["Vad händer om jag behöver fler funktioner?", "Då planerar vi ett skräddarsytt projekt. Webbplatsplaneraren hjälper dig att beskriva behovet och skapa en tydlig första brief.", "What if I need more functionality?", "We then plan a custom project. The Website Planner helps you describe your needs and create a clear initial brief."],
   ["Måste jag redan ha domän eller webbhotell?", "Nej. Jag hjälper dig att välja, sätta upp och koppla tjänsterna i konton som du själv äger. Kostnaden för tjänsterna betalas separat.", "Do I need a domain or hosting already?", "No. I help you choose, set up and connect the services in accounts you own. Service fees are paid separately."],
@@ -119,8 +120,8 @@ export default function PackagePage() {
         <h1>{sv ? "Webbplats till fast pris" : "A website at a fixed price"}</h1>
         <p>
           {sv
-            ? "Två paket för småföretag som vill bli hittade, se professionella ut och få fler förfrågningar. Du vet från början vad som ingår, vad det kostar och hur projektet går till."
-            : "Two packages for small businesses that want to be found, look professional and receive more enquiries. You know from the start what is included, what it costs and how the project works."}
+            ? "Två paket för småföretag som vill bli hittade, se professionella ut och få fler förfrågningar. Du vet från början vad som ingår, vad det kostar och hur projektet går till. Priserna gäller företag och anges exkl. moms."
+            : "Two packages for small businesses that want to be found, look professional and receive more enquiries. You know from the start what is included, what it costs and how the project works. Prices are for businesses and exclude VAT."}
         </p>
       </section>
 
