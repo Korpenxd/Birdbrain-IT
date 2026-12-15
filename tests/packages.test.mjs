@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { getWebsitePackage, WEBSITE_PACKAGES } from "../app/lib/packages.ts";
+import { commercialContract, COMMERCIAL_PACKAGES_VERSION, getWebsitePackage, WEBSITE_PACKAGES } from "../app/lib/packages.ts";
 import { calculateValue, EXAMPLE_ASSUMPTIONS } from "../app/lib/value-model.ts";
 
 test("website package IDs resolve only known package selections", () => {
@@ -53,4 +53,12 @@ test("the value model handles impossible or hostile input without a false result
   assert.equal(hostile.customers, 0);
   const capped = calculateValue({ ...EXAMPLE_ASSUMPTIONS, enquiryRate: 500 });
   assert.equal(capped.enquiries, 400);
+});
+
+test("the commercial contract shared with the planner is stable", () => {
+  assert.equal(COMMERCIAL_PACKAGES_VERSION, "2026-12-15");
+  assert.deepEqual(commercialContract(), [
+    { id: "webbpaket", priceExVat: 11_900, maxPages: 2, revisionRounds: 1, editableContent: "by-agreement", enquiryTracking: "form", motion: "standard" },
+    { id: "webbpaket-plus", priceExVat: 21_900, maxPages: 10, revisionRounds: 2, editableContent: "selected-areas", enquiryTracking: "per-page", motion: "enhanced" },
+  ]);
 });

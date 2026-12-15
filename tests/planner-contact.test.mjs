@@ -82,3 +82,13 @@ test("unknown enum and package values are omitted rather than trusted", () => {
   assert.doesNotMatch(message, /<script>|Unlimited pages|javascript:|enterprise/);
   assert.match(message, /Delbar sammanfattning/);
 });
+
+test("new Planner page scopes and the legacy scope label all prefill, with the package price", () => {
+  for (const [lang, scope] of [["sv", "Två sidor"], ["en", "Two pages"], ["sv", "3–5 sidor"], ["en", "3–5 pages"], ["sv", "Upp till 5 sidor"], ["en", "Up to 5 pages"], ["sv", "En sida"]]) {
+    const message = buildPlannerContactPrefill(`?${new URLSearchParams({ planner: shortPlannerUrl, lang, scope })}`);
+    assert.match(message, new RegExp(`(Omfattning|Scope): ${scope}`));
+  }
+  const chosen = buildPlannerContactPrefill(`?${new URLSearchParams({ planner: shortPlannerUrl, lang: "sv", scope: "En sida", paket: "webbpaket", estimate: "Fast paketpris 14 875 kr + tillval som offereras separat (inkl. moms)" })}`);
+  assert.match(chosen, /Valt paket: Webbpaket/);
+  assert.match(chosen, /Fast paketpris 14 875 kr \+ tillval som offereras separat \(inkl\. moms\)/);
+});

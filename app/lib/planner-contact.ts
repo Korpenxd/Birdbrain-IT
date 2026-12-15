@@ -7,7 +7,10 @@ const ALLOWED_WEBSITE_TYPES = new Set([
   "Medlems- eller kundportal", "Membership or accounts",
 ]);
 const ALLOWED_SCOPES = new Set([
-  "En sida", "One page", "Upp till 5 sidor", "Up to 5 pages", "6–10 sidor", "6–10 pages",
+  "En sida", "One page", "Två sidor", "Two pages", "3–5 sidor", "3–5 pages",
+  // Legacy label from planner links made before December 2026.
+  "Upp till 5 sidor", "Up to 5 pages",
+  "6–10 sidor", "6–10 pages",
   "11–20 sidor", "11–20 pages", "20+ sidor", "20+ pages",
 ]);
 const ALLOWED_DIRECTIONS = new Set([
