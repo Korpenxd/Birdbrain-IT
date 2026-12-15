@@ -3311,6 +3311,50 @@ html[data-theme="light"] .contact-form .form-note.form-note-error {
   color: #b42343;
 }
 
+/* Shown when sending fails: a mail link and a way to copy what was typed. */
+.contact-fallback {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+
+.contact-fallback .form-note a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.contact-form .contact-fallback-copy {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--quick) ease, background-color var(--quick) ease;
+}
+
+@media (hover: hover) {
+  .contact-form .contact-fallback-copy:hover {
+    border-color: var(--accent);
+    background: var(--tint);
+  }
+}
+
+.contact-form .contact-fallback-copy:active {
+  background: var(--tint-strong);
+}
+
+.contact-fallback-status {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.9rem;
+}
+
 .contact-package-context {
   display: flex;
   flex-wrap: wrap;
