@@ -1,6 +1,7 @@
 "use client";
 
 import { CtaStrip, ProjectCard, Raven, useLanguage } from "../components/site-shell";
+import { projects } from "../lib/projects";
 
 export default function WorkPage() {
   const { lang } = useLanguage();
@@ -27,52 +28,17 @@ export default function WorkPage() {
 
       <section className="project-list" aria-labelledby="work-list-title">
         <h2 className="visually-hidden" id="work-list-title">{sv ? "Utvalda webbprojekt" : "Selected web projects"}</h2>
-        <div id="pixelmagi">
-          <ProjectCard
-            layout="feature"
-            priority
-            href="/arbete/pixelmagi"
-            image="/images/pixelmagi.webp"
-            type={sv ? "Webbplats" : "Website"}
-            title="Pixelmagi"
-            description={
-              sv
-                ? "En varm webbplats för bröllopsfoto, med stora bilder och en kort väg till kontakt."
-                : "A warm wedding photography website with large images and a short route to getting in touch."
-            }
-            stack="Next.js, Supabase"
-          />
-        </div>
-        <div id="pixelmani">
-          <ProjectCard
-            layout="feature"
-            href="/arbete/pixelmani"
-            image="/images/pixelmani.webp"
-            type={sv ? "Webbplats" : "Website"}
-            title="Pixelmani"
-            description={
-              sv
-                ? "En avskalad webbplats för en fotograf i Alingsås, med bildgalleri, priser och ett eget adminläge för bilderna."
-                : "A pared-back website for a photographer in Alingsås, with a gallery, prices and an admin area for managing the photos."
-            }
-            stack="Next.js, PHP, MySQL"
-          />
-        </div>
-        <div id="btc">
-          <ProjectCard
-            layout="feature"
-            href="/arbete/btc-backtest-hub"
-            image="/images/btc-backtest-hub.webp"
-            type={sv ? "Webbapp" : "Web app"}
-            title="BTC Backtest Hub"
-            description={
-              sv
-                ? "Ett analysverktyg där kryptohandlare dokumenterar observationer och testar om mönstren håller. Datan stannar i webbläsaren."
-                : "An analysis tool where crypto traders log what they see and test whether the patterns hold up. The data stays in the browser."
-            }
-            stack={sv ? "React, TypeScript, Vite och IndexedDB" : "React, TypeScript, Vite and IndexedDB"}
-          />
-        </div>
+        {projects.map((project, index) => (
+          <div id={project.id} key={project.id}>
+            <ProjectCard
+              project={project}
+              description={project.teaser.index}
+              layout="feature"
+              priority={index === 0}
+              showStack
+            />
+          </div>
+        ))}
       </section>
       <CtaStrip
         title={{ sv: "Vill du bli nästa projekt?", en: "Want to be the next project?" }}

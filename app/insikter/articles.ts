@@ -1,7 +1,6 @@
-export type LocalizedText = {
-  sv: string;
-  en: string;
-};
+import { getProject, type LocalizedText, type ProjectImage } from "../lib/projects";
+
+export type { LocalizedText };
 
 export type InsightSection = {
   id: string;
@@ -21,7 +20,7 @@ export type InsightArticle = {
   publishedAt: string;
   date: LocalizedText;
   readingTime: LocalizedText;
-  image: string;
+  image: ProjectImage;
   intro: LocalizedText;
   quote: LocalizedText;
   takeawayTitle: LocalizedText;
@@ -46,7 +45,7 @@ export const insightArticles: InsightArticle[] = [
     publishedAt: "2026-05-12",
     date: { sv: "12 maj 2026", en: "May 12, 2026" },
     readingTime: { sv: "6 min läsning", en: "6 min read" },
-    image: "/images/pixelmani.webp",
+    image: getProject("pixelmani").cover,
     intro: {
       sv: "De bästa projekten börjar sällan med kod. De börjar med att rätt frågor får ta plats innan lösningen bestäms.",
       en: "The strongest projects rarely begin with code. They begin by making room for the right questions before deciding on a solution.",
@@ -140,7 +139,7 @@ export const insightArticles: InsightArticle[] = [
     publishedAt: "2026-04-02",
     date: { sv: "2 apr. 2026", en: "April 2, 2026" },
     readingTime: { sv: "5 min läsning", en: "5 min read" },
-    image: "/images/pixelmagi.webp",
+    image: getProject("pixelmagi").cover,
     intro: {
       sv: "Enkel design handlar inte om att göra mindre för sakens skull. Den handlar om att ge det viktiga mer utrymme och göra nästa steg självklart.",
       en: "Simple design is not about doing less for its own sake. It is about giving important things more room and making the next step obvious.",
@@ -224,7 +223,7 @@ export const insightArticles: InsightArticle[] = [
     publishedAt: "2026-03-18",
     date: { sv: "18 mars 2026", en: "March 18, 2026" },
     readingTime: { sv: "7 min läsning", en: "7 min read" },
-    image: "/images/btc-backtest-hub.webp",
+    image: getProject("btc").cover,
     intro: {
       sv: "Att driva eget gav mig friheten att välja vad jag bygger. Det gav mig också ansvaret för allt runt omkring själva byggandet.",
       en: "Running my own business gave me the freedom to choose what I build. It also gave me responsibility for everything surrounding the building itself.",

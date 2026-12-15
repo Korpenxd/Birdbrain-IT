@@ -4,30 +4,33 @@
 import Link from "next/link";
 
 import { Arrow, CtaStrip, ProjectCard, Raven, useLanguage } from "./components/site-shell";
+import { ValueJourney } from "./components/value";
 import { WEBSITE_PACKAGES } from "./lib/packages";
+import { projects } from "./lib/projects";
 
-const services = [
+// What a customer gets from the work, in the order a visitor experiences it.
+const outcomes = [
   {
-    sv: ["Webbplatser", "En ny webbplats för företaget, eller ett lyft för den du redan har."],
-    en: ["Websites", "A new website for your business, or improvements to the one you have."],
+    sv: ["Bli hittad", "Tydliga sidor för det du erbjuder och var du finns, så att rätt personer hittar dig när de söker."],
+    en: ["Be found", "Clear pages for what you offer and where you work, so the right people find you when they search."],
   },
   {
-    sv: ["Webbappar", "Egna verktyg i webbläsaren som tar över manuellt arbete."],
-    en: ["Web apps", "Custom browser-based tools that replace manual work."],
+    sv: ["Ett trovärdigt första intryck", "En webbplats som ser professionell ut och fungerar i mobilen bygger förtroende innan någon hör av sig."],
+    en: ["A credible first impression", "A site that looks professional and works on a phone builds confidence before anyone gets in touch."],
   },
   {
-    sv: ["E-handel", "Webbutiker som är enkla att sköta och går att bygga ut."],
-    en: ["E-commerce", "Online stores that are easy to run and can be extended."],
+    sv: ["Fler förfrågningar", "En kort och tydlig väg från första besök till kontakt, så att färre ger upp på vägen."],
+    en: ["More enquiries", "A short, clear path from the first visit to getting in touch, so fewer people give up on the way."],
   },
   {
-    sv: ["Design och UX", "Form och struktur som gör det lätt att hitta rätt."],
-    en: ["Design and UX", "Design and structure that make it easy to find things."],
+    sv: ["Värde som håller", "Webbplatsen byggs en gång och arbetar varje dag, i konton som du själv äger."],
+    en: ["Value that lasts", "The website is built once and works every day, in accounts you own."],
   },
 ];
 
-const packageScope = [
-  { sv: "Upp till 5 sidor", en: "Up to 5 pages" },
-  { sv: "Upp till 10 sidor och egen redigering av utvalda delar", en: "Up to 10 pages, and you can edit selected parts yourself" },
+const packageSummary = [
+  { sv: "1–2 sidor, en komplett och professionell närvaro", en: "1–2 pages, a complete professional presence" },
+  { sv: "Upp till 10 sidor som du kan uppdatera själv", en: "Up to 10 pages you can update yourself" },
 ];
 
 export default function Home() {
@@ -38,15 +41,23 @@ export default function Home() {
     <main>
       <section className="hero hero-raven-return page-shell">
         <div className="hero-copy">
-          <h1>{sv ? "Jag bygger webbplatser för småföretag" : "I build websites for small businesses"}</h1>
+          <h1>{sv ? "En webbplats som gör det lättare för kunder att välja dig" : "A website that makes it easier for customers to choose you"}</h1>
+          {/* One paragraph on desktop. On phones the introduction moves below the buttons. */}
           <p className="hero-lead">
-            {sv
-              ? "Även webbappar och e-handel, för företag och privatpersoner. Jag heter Adam Ström och driver Birdbrain IT i Alingsås. Du pratar direkt med mig, från första samtalet till färdig lansering."
-              : "Web apps and online stores too, for businesses and individuals. I’m Adam Ström, and I run Birdbrain IT in Alingsås, Sweden. You talk directly to me, from the first conversation to launch."}
+            <span className="hero-offer">
+              {sv
+                ? "Jag bygger webbplatser för småföretag som vill bli hittade och få fler förfrågningar. Även webbappar och e-handel."
+                : "I build websites for small businesses that want to be found and receive more enquiries. Web apps and online stores too."}
+            </span>{" "}
+            <span className="hero-intro">
+              {sv
+                ? "Jag heter Adam Ström och driver Birdbrain IT i Alingsås. Du pratar direkt med mig, från första samtalet till färdig lansering."
+                : "I’m Adam Ström, and I run Birdbrain IT in Alingsås, Sweden. You talk directly to me, from the first conversation to launch."}
+            </span>
           </p>
           <div className="button-row">
             <Link className="button button-primary" href="/arbete">
-              {sv ? "Se mina projekt" : "View my work"}
+              {sv ? "Se mina projekt" : "View my work"} <Arrow />
             </Link>
             <Link className="text-link" href="/paket">
               {sv ? "Webbpaket med fast pris" : "Fixed-price website packages"} <Arrow />
@@ -65,49 +76,28 @@ export default function Home() {
         </div>
 
         <div className="home-projects">
-          <ProjectCard
-            layout="feature"
-            href="/arbete/pixelmagi"
-            image="/images/pixelmagi.webp"
-            type={sv ? "Webbplats" : "Website"}
-            title="Pixelmagi"
-            description={
-              sv
-                ? "Webbplats för en bröllopsfotograf i Alingsås. Bilderna får ta plats och vägen till kontakt är kort."
-                : "Website for a wedding photographer in Alingsås. The photographs come first, and getting in touch is never far away."
-            }
-          />
-          <ProjectCard
-            href="/arbete/pixelmani"
-            image="/images/pixelmani.webp"
-            type={sv ? "Webbplats" : "Website"}
-            title="Pixelmani"
-            description={
-              sv
-                ? "Webbplats för en fotograf, med bildgalleri, priser och ett eget adminläge för bilderna."
-                : "Website for a photographer, with a gallery, prices and an admin area for managing the photos."
-            }
-          />
-          <ProjectCard
-            href="/arbete/btc-backtest-hub"
-            image="/images/btc-backtest-hub.webp"
-            type={sv ? "Webbapp" : "Web app"}
-            title="BTC Backtest Hub"
-            description={
-              sv
-                ? "Webbapp där kryptohandlare testar sina strategier mot egen data, som stannar i webbläsaren."
-                : "Web app where crypto traders test strategies against their own data, which stays in the browser."
-            }
-          />
+          {projects.map((project, index) => (
+            <ProjectCard
+              key={project.id}
+              project={project}
+              description={project.teaser.home}
+              layout={index === 0 ? "feature" : "stacked"}
+            />
+          ))}
         </div>
+      </section>
+
+      <section className="page-shell home-section home-value" aria-labelledby="home-value-title">
+        <h2 id="home-value-title">{sv ? "Från besökare till kund" : "From visitor to customer"}</h2>
+        <ValueJourney />
       </section>
 
       <section className="page-shell home-section home-offer">
         <div>
-          <h2>{sv ? "Det här hjälper jag till med" : "What I can help with"}</h2>
+          <h2>{sv ? "Det här ska webbplatsen göra för dig" : "What your website should do for you"}</h2>
           <dl className="home-services">
-            {services.map((service) => {
-              const [title, description] = sv ? service.sv : service.en;
+            {outcomes.map((outcome) => {
+              const [title, description] = sv ? outcome.sv : outcome.en;
               return (
                 <div key={title}>
                   <dt>{title}</dt>
@@ -117,7 +107,7 @@ export default function Home() {
             })}
           </dl>
           <Link className="text-link" href="/tjanster">
-            {sv ? "Läs mer om tjänsterna" : "More about the services"} <Arrow />
+            {sv ? "Så hjälper jag till" : "How I help"} <Arrow />
           </Link>
         </div>
 
@@ -125,15 +115,15 @@ export default function Home() {
           <h2>{sv ? "Webbplats till fast pris" : "A website at a fixed price"}</h2>
           <p>
             {sv
-              ? "Två paket med bestämd omfattning och fast pris. Leverans tar normalt 2–4 veckor."
-              : "Two packages with a defined scope and a fixed price. Delivery normally takes 2–4 weeks."}
+              ? "Två paket med bestämd omfattning och ett fast engångspris. Större projekt offereras individuellt."
+              : "Two packages with a defined scope and a fixed one-time price. Larger projects are quoted individually."}
           </p>
           <ul>
             {WEBSITE_PACKAGES.map((item, index) => (
               <li key={item.id}>
                 <div>
                   <h3>{sv ? item.name.sv : item.name.en}</h3>
-                  <p>{sv ? packageScope[index].sv : packageScope[index].en}</p>
+                  <p>{sv ? packageSummary[index].sv : packageSummary[index].en}</p>
                 </div>
                 <p className="home-package-price">
                   {item.priceExVat} <span>{sv ? "exkl. moms" : "excl. VAT"}</span>

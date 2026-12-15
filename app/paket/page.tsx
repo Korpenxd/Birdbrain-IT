@@ -2,80 +2,72 @@
 
 import Link from "next/link";
 
-import { useLanguage } from "../components/site-shell";
+import { Arrow, useLanguage } from "../components/site-shell";
+import { CaseStudies, ValueCalculator } from "../components/value";
 import { WEBSITE_PACKAGES } from "../lib/packages";
 
-const packageFeatures = [
+// Each line leads with what the customer gets, then why it matters.
+const packageFeatures: Array<{ sv: Array<[string, string]>; en: Array<[string, string]> }> = [
   {
     sv: [
-      "Upp till 5 sidor",
-      "Egen design, gjord för ditt företag",
-      "Fungerar på mobil, surfplatta och dator",
-      "Kontaktformulär",
-      "Teknisk SEO, prestanda och tillgänglighet",
-      "Diskreta standardövergångar och mikrointeraktioner",
-      "Grundläggande analys och konverteringsmätning där det passar",
-      "Två revisionsrundor",
-      "30 dagars garanti efter lansering",
-      "Normal leveranstid 2–4 veckor",
-      "Ett språk",
+      ["1–2 sidor", "Allt en ny kund behöver veta, samlat och lätt att hitta."],
+      ["Egen design", "Gjord för ditt företag, inte en färdig mall."],
+      ["Fungerar i mobilen", "Där de flesta först möter dig."],
+      ["Lätt att kontakta dig", "Kontaktformulär och klickbara uppgifter."],
+      ["Grund för att synas i sökmotorer", "Sidtitlar, beskrivningar och en struktur som sökmotorer förstår."],
+      ["Snabb, säker och tillgänglig", "Samma kvalitetsgrund som i Plus."],
+      ["En revisionsrunda och 30 dagars garanti", "Fel rättas utan att räknas som revision."],
     ],
     en: [
-      "Up to 5 pages",
-      "A design of your own, made for your business",
-      "Works on mobile, tablet and desktop",
-      "Contact form",
-      "Technical SEO, performance and accessibility",
-      "Subtle standard transitions and microinteractions",
-      "Basic analytics and conversion tracking where appropriate",
-      "Two revision rounds",
-      "30-day post-launch guarantee",
-      "Standard delivery in 2–4 weeks",
-      "One language",
+      ["1–2 pages", "Everything a new customer needs to know, in one easy place."],
+      ["A design of your own", "Made for your business, not a ready-made template."],
+      ["Works on a phone", "Where most people first meet you."],
+      ["Easy to contact you", "A contact form and clickable details."],
+      ["A foundation for search visibility", "Page titles, descriptions and a structure search engines understand."],
+      ["Fast, secure and accessible", "The same quality foundation as Plus."],
+      ["One revision round and a 30-day guarantee", "Defects are fixed without counting as a revision."],
     ],
   },
   {
     sv: [
-      "Upp till 10 sidor",
-      "Allt som ingår i Webbpaket",
-      "Redigering av utvalda delar av webbplatsen",
-      "CMS-konfiguration och genomgång",
-      "Två revisionsrundor",
-      "30 dagars garanti efter lansering",
-      "Normal leveranstid 2–4 veckor",
-      "Ett språk",
+      ["Upp till 10 sidor", "En sida per tjänst, ort eller målgrupp, så fler sökningar leder till dig."],
+      ["Redigera själv", "Uppdatera texter och bilder i utvalda delar utan att beställa en ändring."],
+      ["Planering av kundresan", "Vilka frågor kunderna har och i vilken ordning, så fler besök blir förfrågningar."],
+      ["Mätning av förfrågningar", "Se vilka sidor som leder till kontakt."],
+      ["Fler visuella detaljer", "Rörelse och övergångar som ger en mer personlig karaktär."],
+      ["Samma grund som Webbpaket", "Mobil, sökbarhet, snabbhet, säkerhet och tillgänglighet."],
+      ["Två revisionsrundor och 30 dagars garanti", "Fel rättas utan att räknas som revision."],
     ],
     en: [
-      "Up to 10 pages",
-      "Everything included in Website Package",
-      "Editing access for selected parts of the website",
-      "CMS setup and handover",
-      "Two revision rounds",
-      "30-day post-launch guarantee",
-      "Standard delivery in 2–4 weeks",
-      "One language",
+      ["Up to 10 pages", "A page for each service, area or audience, so more searches lead to you."],
+      ["Edit it yourself", "Update text and images in selected areas without ordering a change."],
+      ["Customer journey planning", "What your customers ask and in what order, so more visits become enquiries."],
+      ["Enquiry tracking", "See which pages lead to contact."],
+      ["More visual detail", "Motion and transitions that give a more personal character."],
+      ["The same foundation as Website Package", "Mobile, search visibility, speed, security and accessibility."],
+      ["Two revision rounds and a 30-day guarantee", "Defects are fixed without counting as a revision."],
     ],
   },
 ];
 
-// The two differences that usually decide the choice, shown before the full packages on phones.
+// The differences that usually decide the choice, shown before the full packages on phones.
 const keyDifferences = [
-  { sv: ["Antal sidor", "Upp till 5", "Upp till 10"], en: ["Pages", "Up to 5", "Up to 10"] },
-  { sv: ["Redigera själv", "Ingår inte", "Utvalda delar"], en: ["Edit it yourself", "Not included", "Selected parts"] },
+  { sv: ["Sidor", "1–2", "Upp till 10"], en: ["Pages", "1–2", "Up to 10"] },
+  { sv: ["Redigera själv", "Efter överenskommelse", "Utvalda delar"], en: ["Edit it yourself", "By agreement", "Selected parts"] },
+  { sv: ["Revisionsrundor", "1", "2"], en: ["Revision rounds", "1", "2"] },
 ];
 
 const comparison = [
-  ["Antal sidor", "Upp till 5", "Upp till 10", "Number of pages", "Up to 5", "Up to 10"],
-  ["Unik design", "Ja", "Ja", "Unique design", "Yes", "Yes"],
-  ["Responsiv design", "Ja", "Ja", "Responsive design", "Yes", "Yes"],
-  ["Teknisk SEO", "Ja", "Ja", "Technical SEO", "Yes", "Yes"],
-  ["Prestanda och tillgänglighet", "Ja", "Ja", "Performance and accessibility", "Yes", "Yes"],
+  ["Sidor", "1–2", "Upp till 10", "Pages", "1–2", "Up to 10"],
+  ["Egen design", "Ja", "Ja", "A design of your own", "Yes", "Yes"],
+  ["Mobil, sökbarhet, snabbhet, säkerhet och tillgänglighet", "Ja", "Ja", "Mobile, search visibility, speed, security and accessibility", "Yes", "Yes"],
   ["Kontaktformulär", "Ja", "Ja", "Contact form", "Yes", "Yes"],
-  ["Redigerbart innehåll", "Nej", "Utvalda delar", "Editable content", "No", "Selected areas"],
-  ["CMS-genomgång", "Nej", "Ja", "CMS handover", "No", "Yes"],
-  ["Revisionsrundor", "2", "2", "Revision rounds", "2", "2"],
-  ["Publicering och överlämning", "Ja", "Ja", "Launch and handover", "Yes", "Yes"],
-  ["30 dagars garanti", "Ja", "Ja", "30-day guarantee", "Yes", "Yes"],
+  ["Väg från besök till förfrågan", "En tydlig väg till kontakt", "Planerad för flera tjänster och målgrupper", "Path from visit to enquiry", "One clear route to contact", "Planned for several services and audiences"],
+  ["Uppföljning av förfrågningar", "Via formuläret", "Mätning per sida", "Following up enquiries", "Through the form", "Tracking per page"],
+  ["Redigera innehåll själv", "Efter överenskommelse", "Utvalda delar", "Edit content yourself", "By agreement", "Selected areas"],
+  ["Revisionsrundor", "1", "2", "Revision rounds", "1", "2"],
+  ["Normal leveranstid", "1–2 veckor", "3–5 veckor", "Usual delivery", "1–2 weeks", "3–5 weeks"],
+  ["Publicering, överlämning och 30 dagars garanti", "Ja", "Ja", "Launch, handover and 30-day guarantee", "Yes", "Yes"],
 ] as const;
 
 const exclusions = [
@@ -84,13 +76,16 @@ const exclusions = [
   ["Flera språk", "Ett språk ingår. Ytterligare språk hanteras som ett tillägg eller skräddarsytt projekt.", "Multiple languages", "One language is included. Additional languages are handled as an add-on or custom project."],
   ["Juridiska texter", "Jag kan publicera material du lämnar, men ger inte juridisk rådgivning eller ansvarar för att formulera villkoren.", "Legal text", "I can publish supplied material, but do not provide legal advice or take responsibility for drafting your terms."],
   ["Avancerad funktionalitet", "Bokning, e-handel, konton och integrationer går via ett skräddarsytt projekt.", "Advanced functionality", "Booking, e-commerce, accounts and integrations are handled as a custom project."],
-  ["Löpande underhåll", "Ingår inte obegränsat i webbplatspriset, men kan avtalas separat efter lansering.", "Ongoing maintenance", "Not included indefinitely in the website price, but can be arranged separately after launch."],
+  ["Löpande underhåll", "Frivilligt. Kan avtalas separat efter lansering.", "Ongoing maintenance", "Optional. Can be arranged separately after launch."],
+  ["Byte till Plus i efterhand", "Offereras individuellt utifrån vad som kan återanvändas från den befintliga webbplatsen.", "Moving to Plus later", "Quoted individually, based on what can be reused from the existing website."],
 ] as const;
 
 const terms = [
-  ["Leveranstid", "Normalt 2–4 veckor", "Tiden räknas från projektstart och förutsätter att material och återkoppling lämnas enligt plan.", "Delivery", "Normally 2–4 weeks", "Timing starts at project kickoff and assumes materials and feedback are provided as agreed."],
-  ["Express", "1–2 veckor, +25 %", "Kan erbjudas i mån av tillgänglighet och om allt material finns klart.", "Express", "1–2 weeks, +25%", "May be offered when my schedule allows and all materials are ready."],
-  ["Betalning", "50 % vid start, 50 % före lansering", "Första halvan faktureras vid projektstart. Resten betalas när webbplatsen är färdig och godkänd för lansering.", "Payment", "50% at start, 50% before launch", "The first half is invoiced at project start. The rest is paid when the website is finished and approved for launch."],
+  ["Engångskostnad", "Paketpriset betalas en gång", "Det täcker design, utveckling och lansering. Domän, drift och eventuellt underhåll är löpande kostnader som betalas separat, i konton du själv äger.", "One-time cost", "The package price is paid once", "It covers design, development and launch. The domain, hosting and any maintenance are recurring costs paid separately, in accounts you own."],
+  ["Leveranstid", "Normalt 1–2 veckor för Webbpaket och 3–5 veckor för Plus", "Tiden räknas från projektstart och förutsätter att omfattningen är bekräftad och att material och återkoppling lämnas enligt plan.", "Delivery", "Normally 1–2 weeks for Website Package and 3–5 weeks for Plus", "Timing starts at project kickoff and assumes an agreed scope, with materials and feedback provided as planned."],
+  ["Express", "+25 %", "Kortare leveranstid kan erbjudas i mån av tillgänglighet och om allt material finns klart.", "Express", "+25%", "A shorter delivery may be offered when my schedule allows and all materials are ready."],
+  ["Revisionsrundor", "1 i Webbpaket, 2 i Plus", "En runda samlar all din återkoppling i ett underlag. Fel som jag rättar räknas inte som revision.", "Revision rounds", "1 in Website Package, 2 in Plus", "A round gathers all your feedback into one set. Defects I correct do not count as a revision."],
+  ["Betalning", "50 % vid start, 50 % före lansering", "Första halvan faktureras vid projektstart. Resten betalas när webbplatsen är färdig och godkänd för lansering.", "Payment", "50% at start, 50% before launch", "The first half is invoiced at project start. The rest is paid when the website is finished and approved for launch."],
   ["Garanti", "30 dagar efter lansering", "Om något jag har byggt inte fungerar enligt den bekräftade leveransen rättar jag det. Det räknas som ett garantiärende och förbrukar inte tiden för mindre justeringar.", "Guarantee", "30 days after launch", "If something I built does not work according to the confirmed delivery, I correct it. This is treated as a guarantee matter and does not use the minor-adjustment allowance."],
   ["Mindre justeringar", "Upp till 60 minuter ingår", "Gäller totalt under de första 30 dagarna, för exempelvis en mindre textändring, bildbyte, avståndsjustering eller visuell detalj. Nya sidor, funktioner, omdesign, större innehållsarbete och integrationer ingår inte.", "Minor adjustments", "Up to 60 minutes included", "Total for the first 30 days, for example a small wording change, image replacement, spacing tweak or visual detail. New pages, functionality, redesigns, major content work and integrations are not included."],
 ] as const;
@@ -98,7 +93,7 @@ const terms = [
 const processSteps = [
   ["Välj och berätta", "Välj paket och beskriv verksamheten, målet och det material som redan finns.", "Choose and tell me", "Choose a package and describe your business, goals and available material."],
   ["Bekräfta och starta", "Vi bekräftar omfattningen. När 50 % är betalt bokas projektet in.", "Confirm and start", "We confirm the scope. Your project is scheduled once the first 50% is paid."],
-  ["Design och revision", "Jag tar fram webbplatsen och vi går igenom två samlade revisionsrundor.", "Design and revision", "I create the website and we work through two consolidated revision rounds."],
+  ["Design och revision", "Jag tar fram webbplatsen och vi går igenom en samlad revisionsrunda i Webbpaket eller två i Plus.", "Design and revision", "I create the website and we work through one consolidated revision round in Website Package or two in Plus."],
   ["Godkänn och lansera", "Efter godkännande betalas resterande 50 %. Därefter publiceras webbplatsen och lämnas över.", "Approve and launch", "After approval, the remaining 50% is paid. The website is then published and handed over."],
 ] as const;
 
@@ -108,7 +103,9 @@ const faqs = [
   ["Måste jag redan ha domän eller webbhotell?", "Nej. Jag hjälper dig att välja, sätta upp och koppla tjänsterna i konton som du själv äger. Kostnaden för tjänsterna betalas separat.", "Do I need a domain or hosting already?", "No. I help you choose, set up and connect the services in accounts you own. Service fees are paid separately."],
   ["Kan jag ändra webbplatsen själv?", "I Webbpaket Plus får du redigera utvalda delar via CMS. Webbpaket kan byggas ut med detta efter separat överenskommelse.", "Can I edit the website myself?", "Website Package Plus includes CMS access for selected areas. This can be added to Website Package by separate agreement."],
   ["Vad behöver jag skicka innan projektet börjar?", "Befintliga texter, bilder och eventuell grafisk profil hjälper. Du får rimlig vägledning kring struktur och vilket material som behövs.", "What do I need to send before the project starts?", "Existing text, images and visual identity material help. You receive reasonable guidance on structure and the material needed."],
-  ["Vad innebär två revisionsrundor?", "Varje runda samlar din återkoppling i ett tydligt underlag. Det är två samlade genomgångar, inte två enskilda småändringar.", "What do two revision rounds mean?", "Each round groups your feedback into one clear set. They are two consolidated reviews, not two individual small edits."],
+  ["Hur fungerar revisionsrundorna?", "En runda samlar all din återkoppling i ett tydligt underlag, inte enskilda småändringar. Webbpaket har en runda och Plus två. Fel som jag rättar räknas inte som revision.", "How do the revision rounds work?", "A round gathers all your feedback into one clear set, not individual small edits. Website Package has one round and Plus has two. Defects I correct do not count as a revision."],
+  ["Vad kostar webbplatsen efter lanseringen?", "Paketpriset är en engångskostnad. Domän och drift betalar du direkt till leverantörerna, i konton du själv äger. Underhåll är frivilligt och avtalas separat om du vill ha det.", "What does the website cost after launch?", "The package price is a one-time cost. You pay for the domain and hosting directly to the providers, in accounts you own. Maintenance is optional and agreed separately if you want it."],
+  ["Kan jag gå över till Plus senare?", "Ja. Bytet offereras individuellt utifrån vad som kan återanvändas från den webbplats du redan har.", "Can I move to Plus later?", "Yes. The move is quoted individually, based on what can be reused from the website you already have."],
   ["Vad händer efter lanseringen?", "Du får överlämning och 30 dagars garanti. Fel rättas som garantiärenden och upp till 60 minuter ingår för mindre justeringar. Fortsatt arbete avtalas separat.", "What happens after launch?", "You receive a handover and 30-day guarantee. Defects are handled as guarantee matters, with up to 60 minutes for minor adjustments. Further work is agreed separately."],
 ] as const;
 
@@ -122,8 +119,8 @@ export default function PackagePage() {
         <h1>{sv ? "Webbplats till fast pris" : "A website at a fixed price"}</h1>
         <p>
           {sv
-            ? "Två paket för småföretag som vill ha en professionell webbplats utan otydliga offerter. Du vet från början vad som ingår, vad det kostar och hur projektet går till."
-            : "Two packages for small businesses that want a professional website without vague quotes. You know from the start what is included, what it costs and how the project works."}
+            ? "Två paket för småföretag som vill bli hittade, se professionella ut och få fler förfrågningar. Du vet från början vad som ingår, vad det kostar och hur projektet går till."
+            : "Two packages for small businesses that want to be found, look professional and receive more enquiries. You know from the start what is included, what it costs and how the project works."}
         </p>
       </section>
 
@@ -159,16 +156,18 @@ export default function PackagePage() {
           <article className={`package-card package-card-${index === 0 ? "base" : "plus"}`} key={item.id}>
             <div className="package-card-heading">
               <h2>{sv ? item.name.sv : item.name.en}</h2>
-              <p className="package-card-for">{index === 0 ? (sv ? "För en tydlig företagswebbplats" : "For a clear business website") : (sv ? "För mer innehåll och egen redigering" : "For more content and editing access")}</p>
+              <p className="package-card-for">{index === 0 ? (sv ? "En komplett webbplats för mindre företag" : "A complete website for smaller businesses") : (sv ? "För fler tjänster och egen redigering" : "For more services and editing access")}</p>
               <p className="package-price"><strong>{item.priceExVat}</strong> <span>{sv ? "exkl. moms" : "excl. VAT"}</span></p>
               <p className="package-vat-price">{item.priceIncVat} {sv ? "inkl. moms" : "incl. VAT"}</p>
-              <p className="package-card-description">{index === 0 ? (sv ? "För mindre företag som vill ha en komplett, professionell webbplats utan onödig komplexitet." : "For small businesses that want a complete, professional website without unnecessary complexity.") : (sv ? "För större webbplatser eller verksamheter som vill kunna uppdatera utvalt innehåll själva." : "For larger websites or businesses that want to update selected content themselves.")}</p>
+              <p className="package-card-description">{index === 0 ? (sv ? "Allt som behövs för att bli hittad, se professionell ut och få förfrågningar, samlat på en eller två sidor." : "Everything you need to be found, look professional and receive enquiries, on one or two pages.") : (sv ? "För företag som vill synas för fler sökningar, uppdatera innehåll själva och se vad som ger förfrågningar." : "For businesses that want to show up for more searches, update content themselves and see what brings in enquiries.")}</p>
             </div>
             <ul className="package-feature-list">
-              {(sv ? packageFeatures[index].sv : packageFeatures[index].en).map((feature) => <li key={feature}>{feature}</li>)}
+              {(sv ? packageFeatures[index].sv : packageFeatures[index].en).map(([feature, why]) => (
+                <li key={feature}><strong>{feature}</strong> <span>{why}</span></li>
+              ))}
             </ul>
             <Link className="button button-primary" href={item.contactHref}>
-              {sv ? `Välj ${item.name.sv}` : `Choose ${item.name.en}`}
+              {sv ? `Välj ${item.name.sv}` : `Choose ${item.name.en}`} <Arrow />
             </Link>
           </article>
         ))}
@@ -195,6 +194,17 @@ export default function PackagePage() {
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="package-section package-value" id="varde" aria-labelledby="value-title">
+        <h2 id="value-title">{sv ? "Vad kan en webbplats vara värd?" : "What can a website be worth?"}</h2>
+        <p>
+          {sv
+            ? "Webbplatsen kostar en gång men arbetar varje dag. Om den bidrar till några fler kunder kan den betala sig. Hur många som behövs beror på din verksamhet, inte på ett löfte från mig."
+            : "The website costs once but works every day. If it brings in a few more customers, it can pay for itself. How many it takes depends on your business, not on a promise from me."}
+        </p>
+        <ValueCalculator />
+        <CaseStudies />
       </section>
 
       <section className="package-section" aria-labelledby="process-title">
@@ -241,10 +251,10 @@ export default function PackagePage() {
       <section className="closing-cta">
         <div>
           <h2>{sv ? "Behöver du något utöver paketen?" : "Need something beyond the packages?"}</h2>
-          <p>{sv ? "E-handel, bokning, konton, integrationer, avancerade animationer, flera språk, större webbplatser och webbappar planeras som skräddarsydda projekt. Börja med planeraren eller hör av dig direkt." : "E-commerce, booking, accounts, integrations, advanced animation, multiple languages, larger websites and web apps are planned as custom projects. Start with the planner or get in touch directly."}</p>
+          <p>{sv ? "E-handel, bokning, konton, integrationer, avancerade animationer, flera språk, större webbplatser och webbappar planeras som skräddarsydda projekt med en egen offert. Börja med planeraren eller hör av dig direkt." : "E-commerce, booking, accounts, integrations, advanced animation, multiple languages, larger websites and web apps are planned as custom projects with their own quote. Start with the planner or get in touch directly."}</p>
         </div>
         <div className="closing-cta-actions">
-          <Link className="button button-outline" href="/verktyg">{sv ? "Planera ett skräddarsytt projekt" : "Plan a custom project"}</Link>
+          <Link className="button button-outline" href="/verktyg">{sv ? "Planera ett skräddarsytt projekt" : "Plan a custom project"} <Arrow /></Link>
           <Link href="/kontakt">{sv ? "Kontakta mig" : "Contact me"}</Link>
         </div>
       </section>

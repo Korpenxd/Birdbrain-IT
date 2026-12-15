@@ -10,8 +10,11 @@
   --muted: #a2abbc;
   --text-soft: #c6cdda;
   --accent: #7ab5ff;
-  --action: #2b64f0;
-  --action-hover: #1f54d6;
+  --action: #2b5fee;
+  /* The other planes of the primary button. White text passes 4.5:1 on all four. */
+  --facet-ice: #1a6fc4;
+  --facet-violet: #6239dd;
+  --facet-magenta: #9c2dc2;
   --panel: rgba(9, 13, 23, 0.78);
   --field: #0d111b;
   --field-line: #5a6580;
@@ -22,7 +25,6 @@
   --quick: 140ms;
   --move: 190ms;
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --action-edge: #1a44ad;
   --tint: color-mix(in srgb, var(--accent) 9%, transparent);
   --tint-strong: color-mix(in srgb, var(--accent) 17%, transparent);
   --invalid: #ff8fa3;

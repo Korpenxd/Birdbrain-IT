@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const workerUrl = new URL("../dist/server/index.js", import.meta.url);
@@ -103,8 +104,22 @@ test("package route exposes its offer, links and SEO metadata", async () => {
   assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
   assert.match(html, /<link rel="canonical" href="https:\/\/birdbrain\.it\/paket"/);
   assert.match(html, /<meta property="og:image" content="https:\/\/birdbrain\.it\/images\/birdbrain-og\.png"/);
-  assert.match(html, /16 900 kr/);
+  assert.match(html, /11 900 kr/);
+  assert.match(html, /14 875 kr/);
   assert.match(html, /21 900 kr/);
+  assert.match(html, /27 375 kr/);
+  assert.doesNotMatch(html, /16 900|21 125|Upp till 5 sidor|2–4 veckor/);
+  assert.match(html, /1 i Webbpaket, 2 i Plus/);
+  assert.match(html, /Fel som jag rättar räknas inte som revision/);
+  assert.match(html, /Paketpriset betalas en gång/);
+  assert.match(html, /Offereras individuellt utifrån vad som kan återanvändas/);
+  assert.match(html, /id="varde"/);
+  assert.match(html, /<details class="value-calculator">/);
+  assert.match(html, /Alla siffror är antaganden, inte en prognos/);
+  assert.match(html, /Birdbrain IT har inte tagit fram dem/);
+  assert.match(html, /href="https:\/\/web\.dev\/case-studies\/vodafone"/);
+  assert.match(html, /href="https:\/\/web\.dev\/case-studies\/rakuten"/);
+  assert.match(html, /href="https:\/\/anchoradesign\.com\/jennifer-schultz-photography-case-study\/"/);
   assert.match(html, /href="\/kontakt\?paket=webbpaket"/);
   assert.match(html, /href="\/kontakt\?paket=webbpaket-plus"/);
   assert.match(html, /href="\/verktyg"/);
@@ -112,4 +127,112 @@ test("package route exposes its offer, links and SEO metadata", async () => {
   const sitemapResponse = await fetchPath("/sitemap.xml");
   assert.equal(sitemapResponse.status, 200);
   assert.match(await sitemapResponse.text(), /https:\/\/birdbrain\.it\/paket/);
+});
+
+async function imageSize(path) {
+  const file = await readFile(new URL(`../public${path}`, import.meta.url));
+  if (file.toString("latin1", 1, 4) === "PNG") return [file.readUInt32BE(16), file.readUInt32BE(20)];
+
+  const format = file.toString("latin1", 12, 16);
+  if (format === "VP8 ") return [file.readUInt16LE(26) & 0x3fff, file.readUInt16LE(28) & 0x3fff];
+  if (format === "VP8X") return [file.readUIntLE(24, 3) + 1, file.readUIntLE(27, 3) + 1];
+  const bits = file.readUInt32LE(21);
+  return [(bits & 0x3fff) + 1, ((bits >> 14) & 0x3fff) + 1];
+}
+
+test("share images declare the size of the actual file", async () => {
+  const routes = [
+    "/",
+    "/arbete",
+    "/arbete/btc-backtest-hub",
+    "/arbete/pixelmani",
+    "/arbete/pixelmagi",
+    "/insikter/5-saker-innan-ett-nytt-projekt",
+    "/insikter/darfor-enkel-design-ar-bast",
+    "/insikter/driva-eget-som-utvecklare",
+  ];
+
+  for (const pathname of routes) {
+    const html = await render(pathname);
+    const meta = (property) => html.match(new RegExp(`<meta property="${property}" content="([^"]+)"`))?.[1];
+    const declared = [Number(meta("og:image:width")), Number(meta("og:image:height"))];
+    assert.deepEqual(declared, await imageSize(new URL(meta("og:image")).pathname), pathname);
+  }
+});
+
+test("pages send the security headers", async () => {
+  for (const pathname of ["/", "/kontakt", "/finns-inte"]) {
+    const { headers } = await fetchPath(pathname);
+    assert.equal(headers.get("x-content-type-options"), "nosniff", pathname);
+    assert.equal(headers.get("x-frame-options"), "SAMEORIGIN", pathname);
+    assert.equal(headers.get("referrer-policy"), "strict-origin-when-cross-origin", pathname);
+    const policy = headers.get("content-security-policy") ?? "";
+    for (const rule of ["default-src 'self'", "object-src 'none'", "base-uri 'self'", "frame-ancestors 'self'"]) {
+      assert.ok(policy.includes(rule), `${pathname}: ${rule}`);
+    }
+    assert.doesNotMatch(policy, /https?:/);
+  }
+});
+
+test("every project brings its own outline colours to the home page and the work index", async () => {
+  const [home, index] = [await render("/"), await render("/arbete")];
+  const accents = (html) => [...html.matchAll(/--project-from:\s*([^;"]+);\s*--project-to:\s*([^;"]+)/g)].map((match) => `${match[1]} ${match[2]}`);
+
+  assert.equal(accents(home).length, 3);
+  assert.equal(new Set(accents(home)).size, 3);
+  assert.deepEqual(accents(home), accents(index));
+
+  const css = await readFile(new URL("../app/components.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\.project[^{,]*:nth-/);
+});
+
+test("project pictures are hidden duplicate links and the only hover target", async () => {
+  const html = await render("/arbete");
+  const media = [...html.matchAll(/<a[^>]*class="project-media"[^>]*>/g)].map((match) => match[0]);
+  assert.ok(media.length >= 3, "every project has a picture link");
+  for (const tag of media) {
+    assert.match(tag, /tabindex="-1"/);
+    assert.match(tag, /aria-hidden="true"/);
+    assert.match(tag, /href="\/arbete\/[a-z-]+"/);
+  }
+
+  const css = await readFile(new URL("../app/components.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\.project:hover \.project-media/);
+  assert.match(css, /\.project-media:hover::after/);
+  assert.match(css, /\.project:has\(h3 a:focus-visible\) \.project-media::after/);
+  assert.match(css, /--project-line: linear-gradient\(to bottom right/);
+});
+
+test("the primary button moves the same way on hover and keyboard focus", async () => {
+  const css = await readFile(new URL("../app/components.css", import.meta.url), "utf8");
+  assert.match(css, /\.button:not\(:disabled\):focus-visible \{\s+--facet: -34px;/);
+  assert.match(css, /\.button:not\(:disabled\):hover \{\s+--facet: -34px;/);
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*transition-property: filter, border-color/);
+});
+
+test("the about story keeps its text and marks emphasis semantically", async () => {
+  const html = await render("/om-mig");
+  assert.match(html, /<em>bygga saker och lösa problem<\/em>/);
+  assert.match(html, /<strong>Du har direktkontakt med mig hela vägen<\/strong>/);
+  assert.match(html, /class="about-story-note"/);
+});
+
+test("home page leads with outcomes and labels the journey as a made-up example", async () => {
+  const html = await render("/");
+  assert.match(html, /En webbplats som gör det lättare för kunder att välja dig/);
+  assert.match(html, /Påhittat exempel/);
+  assert.match(html, /inte ett löfte om resultat/);
+  assert.match(html, /24\s000 kr/);
+  assert.match(html, /9\s600 kr/);
+  assert.match(html, /href="\/paket#varde"/);
+  assert.match(html, /11 900 kr/);
+  assert.doesNotMatch(html, /16 900|2–4 veckor|Upp till 5 sidor/);
+});
+
+test("services and process pages talk about outcomes and conditional timing", async () => {
+  const services = await render("/tjanster");
+  assert.match(services, /Målet är att fler hittar dig, litar på dig och hör av sig/);
+  const process = await render("/process");
+  assert.match(process, /Hur lång tid det tar beror på omfattningen, materialet och din återkoppling/);
+  assert.match(process, /Vi pratar om dina kunder/);
 });

@@ -8,7 +8,7 @@ export default function PixelmaniCasePage() {
   return (
     <>
       <JsonLd data={createProjectBreadcrumb("pixelmani")} />
-      <CaseStudyPage projectKey="pixelmani" />
+      <CaseStudyPage projectId="pixelmani" />
     </>
   );
 }

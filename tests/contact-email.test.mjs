@@ -124,3 +124,18 @@ test("HTML escapes every submitted value and loads nothing remote", () => {
   assert.match(html, /^<!DOCTYPE html><html lang="sv">/);
   assert.equal(escapeHtml(`&<>"'`), "&amp;&lt;&gt;&quot;&#39;");
 });
+
+test("the HTML message keeps line breaks for Outlook, after escaping", async () => {
+  const { buildContactEmail, escapeHtmlLines } = await import("../app/lib/contact-email.ts");
+  assert.equal(escapeHtmlLines("Rad ett\nRad två\r\n\r\nRad fyra\rslut"), "Rad ett<br>Rad två<br><br>Rad fyra<br>slut");
+  assert.equal(escapeHtmlLines("<br>\n<b>x</b>"), "&lt;br&gt;<br>&lt;b&gt;x&lt;/b&gt;");
+
+  const { html, text } = buildContactEmail({
+    name: "Ada",
+    email: "ada@example.org",
+    message: "Hej!\nRad två & <i>tre</i>\n\nMvh",
+  });
+  assert.ok(html.includes("Hej!<br>Rad två &amp; &lt;i&gt;tre&lt;/i&gt;<br><br>Mvh"));
+  assert.ok(!/<i>/.test(html));
+  assert.ok(text.includes("Hej!\nRad två & <i>tre</i>\n\nMvh"));
+});

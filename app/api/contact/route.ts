@@ -20,6 +20,9 @@ interface ContactPayload {
   website?: unknown;
 }
 
+/** Well above the longest valid message, far below what would cost anything to read. */
+const maxBodyLength = 32_000;
+
 export async function POST(request: Request) {
   const configuration = readContactConfig(
     process.env,
@@ -40,12 +43,29 @@ export async function POST(request: Request) {
     );
   }
 
+  // A JSON content type makes browsers ask first when another site tries to post here.
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+    return Response.json(
+      { error: "Invalid form data." },
+      { status: 415 },
+    );
+  }
+
+  if (Number(request.headers.get("content-length") ?? 0) > maxBodyLength) {
+    return Response.json(
+      { error: "The message is too long." },
+      { status: 413 },
+    );
+  }
+
   const { apiKey, to: contactTo, from: contactFrom } = configuration.config;
 
   let body: ContactPayload;
 
   try {
-    body = (await request.json()) as ContactPayload;
+    const parsed: unknown = JSON.parse(await request.text());
+    if (typeof parsed !== "object" || parsed === null) throw new TypeError("Expected an object.");
+    body = parsed;
   } catch (error) {
     logContactEvent("warn", "malformed JSON", { errorType: errorType(error) });
 

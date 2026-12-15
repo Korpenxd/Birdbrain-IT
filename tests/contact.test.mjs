@@ -49,11 +49,11 @@ beforeEach(() => {
   providerResponse = { status: 200, body: { id: "mock-email-id" } };
 });
 
-function postContact(body, raw = false) {
+function postContact(body, raw = false, headers = {}) {
   return worker.fetch(
     new Request("http://localhost/api/contact", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       body: raw ? body : JSON.stringify(body),
     }),
     {
@@ -104,6 +104,26 @@ test("malformed JSON is rejected before contacting the provider", async () => {
     const response = await postContact("{", true);
     assert.equal(response.status, 400);
     assert.deepEqual(await response.json(), { error: "Invalid form data." });
+    assert.equal(providerRequests.length, 0);
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test("requests the form never makes are refused before contacting the provider", async () => {
+  const originalWarn = console.warn;
+  console.warn = () => {};
+
+  try {
+    const plainText = await postContact(validContact, false, { "content-type": "text/plain" });
+    assert.equal(plainText.status, 415);
+
+    const tooLong = await postContact(validContact, false, { "content-length": "900000" });
+    assert.equal(tooLong.status, 413);
+
+    for (const body of ["null", '"text"']) {
+      assert.equal((await postContact(body, true)).status, 400, body);
+    }
     assert.equal(providerRequests.length, 0);
   } finally {
     console.warn = originalWarn;

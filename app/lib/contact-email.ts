@@ -104,6 +104,14 @@ export function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => htmlEntities[character]);
 }
 
+/**
+ * Escapes first, then turns line breaks into <br>. Outlook on Windows ignores
+ * white-space:pre-wrap, so explicit breaks are the only ones it keeps.
+ */
+export function escapeHtmlLines(value: string) {
+  return escapeHtml(value).replace(/\r\n?|\n/g, "<br>");
+}
+
 function stockholmTime(date: Date) {
   return new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Stockholm",
@@ -151,7 +159,7 @@ export function buildContactEmail(input: ContactEmailInput) {
     '<p style="margin:0 0 16px">Ny förfrågan via kontaktformuläret på birdbrain.it</p>',
     `<table role="presentation" style="border-collapse:collapse;margin:0 0 16px">${rows}</table>`,
     '<p style="margin:0 0 4px;font-weight:600">Meddelande</p>',
-    `<div style="margin:0 0 20px;padding:12px 14px;border-left:3px solid #2b5fee;background:#f4f6fb;white-space:pre-wrap">${escapeHtml(input.message)}</div>`,
+    `<div style="margin:0 0 20px;padding:12px 14px;border-left:3px solid #2b5fee;background:#f4f6fb;white-space:pre-wrap">${escapeHtmlLines(input.message)}</div>`,
     `<p style="margin:0;color:#4a5068;font-size:13px">Svara på det här mejlet för att svara ${escapeHtml(input.name)} direkt (${escapeHtml(input.email)}).</p>`,
     "</body></html>",
   ].join("");

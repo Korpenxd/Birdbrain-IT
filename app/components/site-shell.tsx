@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { MoonStar, SunMedium } from "lucide-react";
 import {
   createContext,
+  type CSSProperties,
   type FormEvent,
   type MouseEvent,
   type ReactNode,
@@ -20,6 +21,7 @@ import { getPageRavenNetwork } from "./raven-networks";
 import { buildAuditContactPrefill } from "../lib/audit-contact";
 import { buildPlannerContactPrefill } from "../lib/planner-contact";
 import { getWebsitePackage, type WebsitePackageId } from "../lib/packages";
+import { projectPath, type LocalizedText, type Project, type ProjectAccent } from "../lib/projects";
 
 type Language = "sv" | "en";
 type Theme = "light" | "dark";
@@ -708,7 +710,7 @@ export function CtaStrip({
       </div>
       <div className="closing-cta-actions">
         <Link className="button button-primary" href="/kontakt">
-          {sv ? "Kontakta mig" : "Contact me"}
+          {sv ? "Kontakta mig" : "Contact me"} <Arrow />
         </Link>
         <a href="mailto:Hello@birdbrain.it">Hello@birdbrain.it</a>
       </div>
@@ -716,24 +718,23 @@ export function CtaStrip({
   );
 }
 
+/** Hands a project’s two outline colours to the stylesheet. */
+export function projectAccentStyle(accent: ProjectAccent) {
+  return { "--project-from": accent.from, "--project-to": accent.to } as CSSProperties;
+}
+
 export function ProjectCard({
-  href,
-  image,
-  type,
-  title,
+  project,
   description,
-  stack,
   layout = "stacked",
   priority = false,
+  showStack = false,
 }: {
-  href: string;
-  image: string;
-  type: string;
-  title: string;
-  description: string;
-  stack?: string;
+  project: Project;
+  description: LocalizedText;
   layout?: "feature" | "stacked";
   priority?: boolean;
+  showStack?: boolean;
 }) {
   const { lang } = useLanguage();
   const sv = lang === "sv";
@@ -741,25 +742,29 @@ export function ProjectCard({
     ? "(max-width: 640px) min(540px, calc(100vw - 26px)), (max-width: 1180px) calc(60.5vw - 24px), min(900px, calc(96vw - 314px))"
     : "(max-width: 640px) min(540px, calc(100vw - 26px)), min(690px, calc(49vw - 28px))";
   return (
-    <article className={`project project-${layout}`}>
-      <div className="project-media">
+    <article className={`project project-${layout}`} style={projectAccentStyle(project.accent)}>
+      {/* A second way in for pointers only: hidden from screen readers and the Tab
+          order, where the title link already names the project. */}
+      <Link className="project-media" href={projectPath(project)} tabIndex={-1} aria-hidden="true">
         <Image
-          src={image}
+          src={project.cover.src}
           alt=""
-          width={1920}
-          height={1080}
+          width={project.cover.width}
+          height={project.cover.height}
           sizes={imageSizes}
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
         />
-      </div>
+      </Link>
       <div className="project-body">
         <h3>
-          <Link href={href}>{title}</Link>
+          <Link href={projectPath(project)}>{project.title}</Link>
         </h3>
-        <p className="project-kind">{type}</p>
-        <p>{description}</p>
-        {stack ? <p className="project-stack">{sv ? "Byggt med" : "Built with"} {stack}</p> : null}
+        <p className="project-kind">{sv ? project.kind.sv : project.kind.en}</p>
+        <p>{sv ? description.sv : description.en}</p>
+        {showStack ? (
+          <p className="project-stack">{sv ? "Byggt med" : "Built with"} {project.stack.join(", ")}</p>
+        ) : null}
         <span className="text-link" aria-hidden="true">
           {sv ? "Läs om projektet" : "Read about the project"} <Arrow />
         </span>
@@ -1023,7 +1028,9 @@ export function ContactForm() {
             {sv ? "Skickar…" : "Sending…"}
           </>
         ) : (
-          sv ? "Skicka meddelande" : "Send message"
+          <>
+            {sv ? "Skicka meddelande" : "Send message"} <Arrow />
+          </>
         )}
       </button>
 

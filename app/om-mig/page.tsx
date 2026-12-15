@@ -2,35 +2,86 @@
 "use client";
 
 import Link from "next/link";
+import { Accessibility, AppWindow, Box, Boxes, Database, DatabaseZap, Drama, Hash, type LucideIcon } from "lucide-react";
 
 import { Arrow, CtaStrip, useLanguage } from "../components/site-shell";
 import { brandIcons, type BrandIcon } from "../components/brand-icons";
 import { getPageRavenNetwork } from "../components/raven-networks";
 
-type Tool = {
-  name: string;
-  color: string;
-  icon: BrandIcon;
-  monochrome?: boolean;
-};
+type Tool = { name: string; color: string; icon: BrandIcon | LucideIcon };
 
-const tools: Tool[] = [
-  { name: "TypeScript", icon: brandIcons.typescript, color: `#${brandIcons.typescript.hex}` },
-  { name: "React", icon: brandIcons.react, color: `#${brandIcons.react.hex}` },
-  { name: "Next.js", icon: brandIcons.nextjs, color: "#f5f7fb", monochrome: true },
-  { name: "Tailwind CSS", icon: brandIcons.tailwindcss, color: `#${brandIcons.tailwindcss.hex}` },
-  { name: "Supabase", icon: brandIcons.supabase, color: `#${brandIcons.supabase.hex}` },
-  { name: "Node.js", icon: brandIcons.nodedotjs, color: `#${brandIcons.nodedotjs.hex}` },
-  { name: "PostgreSQL", icon: brandIcons.postgresql, color: `#${brandIcons.postgresql.hex}` },
-  { name: "Rust", icon: brandIcons.rust, color: "#dea584" },
-  { name: "Tauri", icon: brandIcons.tauri, color: `#${brandIcons.tauri.hex}` },
-  { name: "Vite", icon: brandIcons.vite, color: `#${brandIcons.vite.hex}` },
-  { name: "JavaScript", icon: brandIcons.javascript, color: `#${brandIcons.javascript.hex}` },
-  { name: "shadcn/ui", icon: brandIcons.shadcnui, color: "#f5f7fb", monochrome: true },
-  { name: "Framer Motion", icon: brandIcons.framer, color: "#8b7cff" },
-  { name: "Vercel", icon: brandIcons.vercel, color: "#f5f7fb", monochrome: true },
-  { name: "Git / GitHub", icon: brandIcons.github, color: "#a8b9ff" },
+/** Logos that are black or white in their own brand, so they follow the theme. */
+const mono = "var(--text)";
+
+/* Only technology used in working code, not planned dependencies or coursework. */
+const toolGroups: Array<{ label: { sv: string; en: string }; tools: Tool[] }> = [
+  {
+    label: { sv: "Webb", en: "Web" },
+    tools: [
+      { name: "TypeScript", icon: brandIcons.typescript, color: "#4a90e0" },
+      { name: "JavaScript", icon: brandIcons.javascript, color: "#f7df1e" },
+      { name: "React", icon: brandIcons.react, color: "#61dafb" },
+      { name: "Next.js", icon: brandIcons.nextjs, color: mono },
+      { name: "Tailwind CSS", icon: brandIcons.tailwindcss, color: "#06b6d4" },
+      { name: "shadcn/ui", icon: brandIcons.shadcnui, color: mono },
+      { name: "WebGL", icon: Box, color: "#f0717a" },
+    ],
+  },
+  {
+    label: { sv: "Server", en: "Server" },
+    tools: [
+      { name: "Node.js", icon: brandIcons.nodedotjs, color: "#5fa04e" },
+      { name: "PHP", icon: brandIcons.php, color: "#8a90d0" },
+      { name: "Python", icon: brandIcons.python, color: "#5a9bd5" },
+      { name: "Flask", icon: brandIcons.flask, color: "#3babc3" },
+      { name: "Ollama", icon: brandIcons.ollama, color: mono },
+    ],
+  },
+  {
+    label: { sv: "Data", en: "Data" },
+    tools: [
+      { name: "PostgreSQL", icon: brandIcons.postgresql, color: "#5b86f0" },
+      { name: "MySQL", icon: brandIcons.mysql, color: "#4f9cc0" },
+      { name: "SQLite", icon: brandIcons.sqlite, color: "#4aa3d8" },
+      { name: "SQLCipher", icon: DatabaseZap, color: "#7ab5ff" },
+      { name: "IndexedDB", icon: Database, color: "#f0954a" },
+      { name: "Supabase", icon: brandIcons.supabase, color: "#3fcf8e" },
+      { name: "Drizzle ORM", icon: brandIcons.drizzle, color: "#a8d43a" },
+    ],
+  },
+  {
+    label: { sv: "Skrivbordsprogram", en: "Desktop apps" },
+    tools: [
+      { name: "C#", icon: Hash, color: "#a77bea" },
+      { name: ".NET", icon: Boxes, color: "#8a6cf0" },
+      { name: "WPF", icon: AppWindow, color: "#5aa9ff" },
+      { name: "Rust", icon: brandIcons.rust, color: "#dea584" },
+      { name: "Tauri", icon: brandIcons.tauri, color: "#24c8db" },
+    ],
+  },
+  {
+    label: { sv: "Design, test och drift", en: "Design, testing and hosting" },
+    tools: [
+      { name: "Figma", icon: brandIcons.figma, color: "#f24e1e" },
+      { name: "Playwright", icon: Drama, color: "#3fb950" },
+      { name: "axe-core", icon: Accessibility, color: "#7c9cf5" },
+      { name: "Vite", icon: brandIcons.vite, color: "#9135ff" },
+      { name: "Git / GitHub", icon: brandIcons.github, color: mono },
+      { name: "Vercel", icon: brandIcons.vercel, color: mono },
+    ],
+  },
 ];
+
+function ToolIcon({ icon: Icon }: { icon: Tool["icon"] }) {
+  if ("path" in Icon) {
+    return (
+      <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
+        <path d={Icon.path} />
+      </svg>
+    );
+  }
+  return <Icon focusable="false" strokeWidth={1.8} />;
+}
 
 const aboutRavenNetwork = getPageRavenNetwork("about");
 const aboutRavenSymbolStart = 31;
@@ -205,7 +256,7 @@ export default function AboutPage() {
           </p>
           <ul className="about-facts">
             <li>{sv ? "Alingsås, Sverige" : "Alingsås, Sweden"}</li>
-            <li>{sv ? "Tillgänglig för nya projekt" : "Available for new projects"}</li>
+            <li className="about-available">{sv ? "Tillgänglig för nya projekt" : "Available for new projects"}</li>
           </ul>
         </div>
         <div className="about-visuals">
@@ -217,20 +268,48 @@ export default function AboutPage() {
 
       <section className="about-story">
         <div className="about-story-copy">
-          <p>
-            {sv
-              ? "Jag har alltid gillat att bygga saker och lösa problem. I dag gör jag det med kod och design, åt andra som har en idé men behöver någon som kan bygga den."
-              : "I’ve always enjoyed building things and solving problems. Today I do it with code and design, for people who have an idea and need someone who can build it."}
+          <p className="about-story-lead">
+            {sv ? (
+              <>
+                Jag har alltid gillat att <em>bygga saker och lösa problem</em>.{" "}
+                <span className="about-story-quiet">
+                  I dag gör jag det med kod och design, åt andra som har en idé men behöver någon som kan bygga den.
+                </span>
+              </>
+            ) : (
+              <>
+                I’ve always enjoyed <em>building things and solving problems</em>.{" "}
+                <span className="about-story-quiet">
+                  Today I do it with code and design, for people who have an idea and need someone who can build it.
+                </span>
+              </>
+            )}
           </p>
           <p>
-            {sv
-              ? "Ett projekt börjar med att jag förstår vad du vill uppnå och vilka som ska använda det. Du har direktkontakt med mig hela vägen, från första samtalet till leverans."
-              : "Every project starts with understanding what you want to achieve and who will use it. You work directly with me all the way, from our first conversation to delivery."}
+            {sv ? (
+              <>
+                Ett projekt börjar med att jag förstår vad du vill uppnå och vilka som ska använda det.{" "}
+                <strong>Du har direktkontakt med mig hela vägen</strong>, från första samtalet till leverans.
+              </>
+            ) : (
+              <>
+                Every project starts with understanding what you want to achieve and who will use it.{" "}
+                <strong>You work directly with me all the way</strong>, from our first conversation to delivery.
+              </>
+            )}
           </p>
-          <p>
-            {sv
-              ? "Jag använder AI som ett av mina verktyg när jag utvecklar. Det är fortfarande jag som ansvarar för det jag levererar."
-              : "AI is one of the tools I use when I develop. I’m still the one responsible for what I deliver."}
+          <p className="about-story-note">
+            {sv ? (
+              <>
+                Jag använder AI som ett av mina verktyg när jag utvecklar.{" "}
+                <strong>Det är fortfarande jag som ansvarar för det jag levererar.</strong>
+              </>
+            ) : (
+              <>
+                AI is one of the tools I use when I develop.{" "}
+                <strong>I’m still the one responsible for what I deliver.</strong>
+              </>
+            )}
           </p>
           <div className="link-row">
             <Link className="text-link" href="/tjanster">
@@ -248,22 +327,25 @@ export default function AboutPage() {
 
       <section className="toolbox" aria-labelledby="toolbox-title">
         <h2 id="toolbox-title">{sv ? "Teknik jag jobbar med" : "Tools I work with"}</h2>
-        <ul className="tool-list">
-          {tools.map((tool) => (
-            <li key={tool.name}>
-              <span
-                className={`tool-logo${tool.monochrome ? " tool-logo-monochrome" : ""}`}
-                style={{ color: tool.color }}
-                aria-hidden="true"
-              >
-                <svg viewBox="0 0 24 24" fill="currentColor" focusable="false">
-                  <path d={tool.icon.path} />
-                </svg>
-              </span>
-              {tool.name}
-            </li>
+        <dl className="tool-groups">
+          {toolGroups.map((group) => (
+            <div key={group.label.en}>
+              <dt>{sv ? group.label.sv : group.label.en}</dt>
+              <dd>
+                <ul className="tool-list">
+                  {group.tools.map((tool) => (
+                    <li key={tool.name}>
+                      <span className="tool-logo" style={{ color: tool.color }} aria-hidden="true">
+                        <ToolIcon icon={tool.icon} />
+                      </span>
+                      {tool.name}
+                    </li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
           ))}
-        </ul>
+        </dl>
       </section>
       <CtaStrip
         title={{ sv: "Låter det intressant?", en: "Sound interesting?" }}

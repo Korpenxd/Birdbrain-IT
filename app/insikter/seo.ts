@@ -28,7 +28,7 @@ export function createInsightStructuredData(article: InsightArticle) {
         description: article.excerpt.sv,
         datePublished: article.publishedAt,
         inLanguage: "sv-SE",
-        image: absoluteUrl(article.image),
+        image: absoluteUrl(article.image.src),
         mainEntityOfPage: { "@type": "WebPage", "@id": url },
         author: { "@type": "Person", name: "Adam Ström", url: absoluteUrl("/om-mig") },
         publisher: { "@id": `${SITE_ORIGIN}/#organization` },

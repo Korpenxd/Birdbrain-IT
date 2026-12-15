@@ -21,7 +21,8 @@ type PageMetadataOptions = {
   path: string;
   absoluteTitle?: boolean;
   type?: "website" | "article";
-  image?: string;
+  /** The size must be that of the file: share previews are laid out from it. */
+  image?: { src: string; width: number; height: number };
   publishedTime?: string;
 };
 
@@ -37,7 +38,7 @@ export function createPageMetadata({
   const url = absoluteUrl(path);
   const fullTitle = absoluteTitle ? title : `${title} | ${SITE_NAME}`;
   const images = image
-    ? [{ url: absoluteUrl(image), width: 1500, height: 920 }]
+    ? [{ url: absoluteUrl(image.src), width: image.width, height: image.height }]
     : [DEFAULT_SOCIAL_IMAGE];
 
   return {

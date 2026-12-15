@@ -36,8 +36,24 @@
   line-height: 1.62;
 }
 
-/* Actions */
+/* Actions
+   Flat planes cut like the raven's polygons. --facet moves the cuts, so the light
+   travels across the button towards the arrow. No raised edges, no glow. */
+@property --facet {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 26px;
+}
+
+/* A hairline of light along the leading cut, only while the planes move. */
+@property --facet-shine {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -52,12 +68,14 @@
   cursor: pointer;
   touch-action: manipulation;
   user-select: none;
-  position: relative;
+  --facet: 26px;
+  --facet-shine: 0;
   transition:
-    background-color var(--quick) ease,
-    border-color var(--quick) ease,
-    box-shadow var(--quick) var(--ease),
-    translate var(--quick) var(--ease);
+    --facet 420ms var(--ease),
+    --facet-shine 420ms var(--ease),
+    scale var(--quick) var(--ease),
+    filter var(--quick) ease,
+    border-color var(--quick) ease;
 }
 
 /* Keeps the pointer target still while the button itself moves. */
@@ -67,50 +85,63 @@
   content: "";
 }
 
-/* A key: the darker edge is its side. It rises on hover and goes down when pressed,
-   while the bottom stays in place. */
 .button-primary {
-  background: var(--action);
-  box-shadow: inset 0 1px rgba(255, 255, 255, 0.16), 0 2px 0 var(--action-edge);
+  background:
+    linear-gradient(116deg, transparent calc(100% - 45px + var(--facet)), rgb(255 255 255 / calc(var(--facet-shine) * 0.55)) calc(100% - 44.3px + var(--facet)), transparent calc(100% - 43px + var(--facet))),
+    linear-gradient(116deg, var(--facet-ice) var(--facet), transparent calc(var(--facet) + 0.7px)),
+    linear-gradient(116deg, transparent calc(100% - 44px + var(--facet)), var(--facet-magenta) calc(100% - 43.3px + var(--facet))),
+    linear-gradient(64deg, transparent calc(100% - 92px + var(--facet)), var(--facet-violet) calc(100% - 91.3px + var(--facet))),
+    var(--action);
+  background-origin: border-box;
   color: #fff;
 }
 
+/* Secondary: one tinted plane behind the arrow. Beside a project it takes the
+   project's colours. */
 .button-outline {
   border-color: var(--line-bright);
+  background: linear-gradient(
+    64deg,
+    transparent calc(100% - 84px + var(--facet)),
+    color-mix(in srgb, var(--project-to, var(--purple)) 22%, transparent) calc(100% - 83.3px + var(--facet))
+  );
+  background-origin: border-box;
   color: var(--text);
 }
 
+/* Hover and keyboard focus carry the planes most of the way to the text, so the
+   cut is felt as movement towards the arrow rather than a colour change. */
+.button:not(:disabled):focus-visible {
+  --facet: -34px;
+  --facet-shine: 1;
+}
+
 @media (hover: hover) {
-  .button-primary:not(:disabled):hover {
-    background: var(--action-hover);
-    box-shadow: inset 0 1px rgba(255, 255, 255, 0.2), 0 3px 0 var(--action-edge);
-    translate: 0 -1px;
+  .button:not(:disabled):hover {
+    --facet: -34px;
+    --facet-shine: 1;
   }
 
   .button-outline:hover {
-    border-color: var(--accent);
-    background: var(--tint);
+    border-color: var(--project-from, var(--accent));
   }
 }
 
-.button-primary:not(:disabled):active {
-  background: var(--action-hover);
-  box-shadow: inset 0 1px rgba(0, 0, 0, 0.12), 0 0 0 var(--action-edge);
-  transition-duration: 40ms;
-  translate: 0 2px;
+.button:not(:disabled):active {
+  --facet: -52px;
+  --facet-shine: 0;
+  filter: brightness(0.84);
+  scale: 0.98;
+  transition-duration: 70ms;
 }
 
 .button-outline:active {
-  border-color: var(--accent);
-  background: var(--tint-strong);
-  transition-duration: 40ms;
-  translate: 0 1px;
+  border-color: var(--project-from, var(--accent));
 }
 
 .button:disabled {
   border-color: var(--line-bright);
   background: var(--surface-2);
-  box-shadow: none;
   color: var(--text-soft);
 }
 
@@ -148,7 +179,7 @@
   transition: color var(--quick) ease, text-decoration-color var(--quick) ease;
 }
 
-:is(.text-link, .case-back-link, .insight-back-link, .case-site-link) svg {
+:is(.text-link, .case-back-link, .insight-back-link, .button) svg {
   transition: translate var(--move) var(--ease);
 }
 
@@ -158,15 +189,23 @@
     text-decoration-color: currentColor;
   }
 
+  .project:hover .text-link {
+    text-decoration-color: var(--project-to);
+  }
+
   :is(.text-link, .project):hover .arrow-icon {
     translate: 4px 0;
+  }
+
+  .button:hover .arrow-icon {
+    translate: 6px 0;
   }
 
   :is(.case-back-link, .insight-back-link):hover svg {
     translate: -4px 0;
   }
 
-  .case-site-link:hover svg {
+  :is(.case-site-link, .tool-directory-action):hover svg {
     translate: 2px -2px;
   }
 }
@@ -175,7 +214,7 @@
   opacity: 0.68;
 }
 
-:is(.text-link, .project):active .arrow-icon {
+:is(.text-link, .project, .button):active .arrow-icon {
   translate: 6px 0;
 }
 
@@ -191,13 +230,25 @@
 
 @media (prefers-reduced-motion: reduce) {
   .button,
-  .button:hover,
-  .button:active,
   .arrow-icon,
   a svg,
   .project-media img {
     translate: none !important;
     scale: none !important;
+  }
+
+  /* Higher than the base rule further down, which sets the sweep. */
+  .project .project-media::after {
+    clip-path: none;
+    transition-property: opacity;
+  }
+
+  .button {
+    transition-property: filter, border-color;
+  }
+
+  .button:not(:disabled):is(:hover, :focus-visible) {
+    --facet-shine: 0;
   }
 
   .button-spinner {
@@ -359,17 +410,60 @@
   line-height: 1.65;
 }
 
-/* Projects */
+/* Projects
+   Each project brings two colours (app/lib/projects.ts), running corner to corner
+   from top left to bottom right. At rest they tint the outline. Pointing at the
+   picture, focusing the link or pressing draws the full outline in along the same
+   diagonal, so the right edge fills from the top instead of all at once. */
+.project,
+.case-study {
+  --project-line: linear-gradient(to bottom right, var(--project-from) 8%, var(--project-to) 92%);
+}
+
 .project {
   position: relative;
   min-width: 0;
 }
 
+/* The picture is its own (hidden, duplicate) link and sits above the title's
+   whole-card link, so only the picture answers to hover. */
 .project-media {
+  position: relative;
+  z-index: 2;
+  display: block;
   overflow: hidden;
-  border: 1px solid var(--line);
   border-radius: 14px;
-  transition: border-color var(--quick) ease;
+  transition: box-shadow 320ms var(--ease);
+}
+
+.project-media::before,
+.project-media::after,
+.case-study-image::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--project-line);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+/* Without the mask the gradient would cover the picture. */
+@supports (mask-composite: exclude) {
+  .project-media::before,
+  .project-media::after,
+  .case-study-image::after {
+    content: "";
+  }
+}
+
+.project-media::after {
+  padding: 2px;
+  clip-path: polygon(0 0, 0 0, 0 0);
+  opacity: 0;
+  transition: clip-path 560ms var(--ease), opacity 260ms ease;
 }
 
 .project-media img {
@@ -381,17 +475,36 @@
 }
 
 @media (hover: hover) {
-  .project:hover .project-media {
-    border-color: var(--accent);
+  .project-media:hover {
+    box-shadow: 0 18px 44px -26px color-mix(in srgb, var(--project-to) 60%, transparent);
   }
 
-  .project:hover .project-media img {
+  .project-media:hover::after {
+    clip-path: polygon(0 0, 200% 0, 0 200%);
+    opacity: 1;
+  }
+
+  .project-media:hover img {
     scale: 1.015;
   }
 }
 
-.project:active .project-media {
-  border-color: var(--accent);
+.project:has(h3 a:focus-visible) .project-media,
+.project-media:active {
+  box-shadow: 0 18px 44px -26px color-mix(in srgb, var(--project-to) 60%, transparent);
+}
+
+.project:has(h3 a:focus-visible) .project-media::after,
+.project-media:active::after {
+  clip-path: polygon(0 0, 200% 0, 0 200%);
+  opacity: 1;
+}
+
+/* Touch has no hover, so the colours show a little more from the start. */
+@media (hover: none) {
+  .project-media::before {
+    opacity: 0.7;
+  }
 }
 
 .project-body {
@@ -696,7 +809,9 @@
   line-height: 1.7;
 }
 
-.about-story p:first-child {
+/* Three tones: the lead speaks, the middle explains, the note sits back.
+   Emphasis is colour and weight only, so the reading rhythm stays the same. */
+.about-story .about-story-lead {
   max-width: 42ch;
   margin-bottom: 30px;
   color: var(--text);
@@ -705,15 +820,102 @@
   line-height: 1.42;
 }
 
+.about-story-lead em {
+  background: linear-gradient(to right, var(--accent), #a383ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-style: normal;
+  font-weight: 600;
+}
+
+html[data-theme="light"] .about-story-lead em {
+  background-image: linear-gradient(to right, var(--accent), #6a3fe0);
+}
+
+@media (forced-colors: active) {
+  .about-story-lead em {
+    background: none;
+    color: CanvasText;
+  }
+}
+
+.about-story-quiet {
+  color: var(--text-soft);
+}
+
+.about-story strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.about-story .about-story-note {
+  max-width: 56ch;
+  padding-left: 16px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.about-story-note strong {
+  color: var(--text-soft);
+  font-weight: 560;
+}
+
+.about-available {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-soft);
+}
+
+html[data-theme="light"] .about-available::before {
+  background: #167858;
+  box-shadow: 0 0 0 3px rgb(22 120 88 / 0.16);
+}
+
+.about-available::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #5fd3a4;
+  box-shadow: 0 0 0 3px rgb(95 211 164 / 0.2);
+  content: "";
+}
+
 .toolbox {
   margin-top: var(--section-gap);
+}
+
+.tool-groups {
+  margin: clamp(22px, 2.6vw, 34px) 0 0;
+}
+
+.tool-groups > div {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.24fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px clamp(24px, 4vw, 60px);
+  padding: 22px 0;
+  border-top: 1px solid var(--line);
+}
+
+.tool-groups dt {
+  color: var(--text);
+  font-size: 1.08rem;
+  font-weight: 570;
+  line-height: 1.5;
+}
+
+.tool-groups dd {
+  margin: 0;
 }
 
 .tool-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px 34px;
-  margin: 28px 0 0;
+  gap: 16px 34px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -723,6 +925,11 @@
   align-items: center;
   gap: 10px;
   color: var(--text-soft);
+  line-height: 1.5;
+}
+
+.tool-logo {
+  flex: 0 0 auto;
 }
 
 .tool-logo svg {
@@ -731,11 +938,7 @@
   height: 20px;
 }
 
-html[data-theme="light"] .tool-logo-monochrome {
-  color: #182033 !important;
-}
-
-html[data-theme="light"] .tool-logo:not(.tool-logo-monochrome) {
+html[data-theme="light"] .tool-logo {
   filter: brightness(0.82);
 }
 
@@ -888,6 +1091,17 @@ html[data-theme="light"] .package-card {
   padding-left: 28px;
   color: var(--text-soft);
   line-height: 1.5;
+}
+
+.package-feature-list li strong {
+  display: block;
+  color: var(--text);
+  font-weight: 560;
+}
+
+.package-feature-list li span {
+  color: var(--muted);
+  font-size: 0.94rem;
 }
 
 .package-feature-list li::before {
@@ -1100,7 +1314,7 @@ html[data-theme="light"] .package-card {
 }
 
 .case-back-link svg,
-.case-site-link svg {
+.button svg:not(.arrow-icon) {
   width: 16px;
   height: 16px;
 }
@@ -1125,11 +1339,16 @@ html[data-theme="light"] .package-card {
   margin: 0;
 }
 
+.case-study-image {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 14px;
+}
+
 .case-study-visual img {
   width: 100%;
   aspect-ratio: 16 / 9;
-  border: 1px solid var(--line);
-  border-radius: 14px;
   object-fit: cover;
   object-position: top;
 }
@@ -1537,6 +1756,17 @@ html[data-theme="light"] .package-card {
   color: var(--text-soft);
 }
 
+.not-found p a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.not-found .button-row {
+  justify-content: center;
+  margin-top: 0;
+}
+
 /* The home raven bleeds past the page edge; clip it without creating a scroll container. */
 .site-canvas {
   overflow-x: clip;
@@ -1591,7 +1821,65 @@ html[data-theme="light"] .package-card {
   }
 }
 
+/* Phones: headline, raven, what I do, the way in. The introduction follows below.
+   The source order stays headline, text, buttons, so reading and Tab order are unchanged. */
 @media (max-width: 640px) {
+  .hero-raven-return {
+    --raven: min(94vw, 420px, 50svh);
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 36px;
+  }
+
+  .hero-raven-return :is(.hero-copy, .hero-lead) {
+    display: contents;
+  }
+
+  .hero-raven-return h1 {
+    order: 1;
+    position: relative;
+    z-index: 1;
+    padding-top: 30px;
+    font-size: clamp(2.6rem, 12.4vw, 3.5rem);
+  }
+
+  /* The drawing has empty space above and below the bird: pull the text into it. */
+  .hero-raven-return .hero-raven {
+    order: 2;
+    width: var(--raven);
+    margin: calc(var(--raven) * -0.17) calc(var(--raven) * -0.06) calc(var(--raven) * -0.17) auto;
+    justify-self: end;
+  }
+
+  .hero-raven-return .hero-offer {
+    order: 3;
+    position: relative;
+    z-index: 1;
+    max-width: 30ch;
+    color: var(--text);
+    font-size: 1.12rem;
+    line-height: 1.45;
+  }
+
+  .hero-raven-return .button-row {
+    order: 4;
+    margin-top: 20px;
+  }
+
+  .hero-raven-return .hero-intro {
+    order: 5;
+    margin-top: 30px;
+    color: var(--text-soft);
+    line-height: 1.62;
+  }
+}
+
+@media (max-width: 640px) {
+  .tool-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
+
   .button-row,
   .closing-cta-actions {
     align-items: stretch;
@@ -1611,6 +1899,7 @@ html[data-theme="light"] .package-card {
     width: 100%;
   }
 
+  .tool-groups > div,
   .home-projects,
   .project-feature,
   .service-list article,
@@ -1771,4 +2060,285 @@ html[data-theme="light"] .package-card {
   .footer-email {
     justify-self: start;
   }
+}
+
+/* Business value
+   A made-up journey from visitors to what is left after costs. The band narrows
+   with each step; revenue and what remains are kept visibly apart. */
+.value-journey {
+  --value-from: var(--package-base);
+  --value-to: var(--package-plus);
+  margin: 0;
+}
+
+.value-journey figcaption {
+  max-width: 60ch;
+  color: var(--text-soft);
+  line-height: 1.6;
+}
+
+.value-tag {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 2px 10px;
+  border: 1px solid var(--line-bright);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 0.86rem;
+  font-weight: 560;
+}
+
+.value-journey-track {
+  position: relative;
+  margin-top: clamp(26px, 3vw, 40px);
+}
+
+/* A ribbon under the steps that narrows as fewer people go on. */
+.value-journey-band {
+  display: block;
+  width: 100%;
+  height: 22px;
+  margin-top: 12px;
+  opacity: 0.85;
+}
+
+.value-journey ol {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.value-journey li {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-height: 132px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+}
+
+.value-journey li strong {
+  color: var(--text);
+  font-size: clamp(1.5rem, 2.4vw, 2.2rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+}
+
+.value-journey li span {
+  color: var(--text-soft);
+  font-size: 0.94rem;
+  line-height: 1.4;
+}
+
+.value-journey-profit {
+  max-width: 68ch;
+  margin: 22px 0 18px;
+  padding-left: 16px;
+  border-left: 2px solid var(--package-plus);
+  color: var(--text-soft);
+  line-height: 1.6;
+}
+
+.value-journey-profit strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .value-journey-band {
+    display: none;
+  }
+
+  .value-journey ol {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .value-journey li {
+    min-height: 0;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+}
+
+.package-value > p {
+  max-width: 62ch;
+  margin: 16px 0 0;
+  color: var(--text-soft);
+  line-height: 1.6;
+}
+
+.value-calculator {
+  margin-top: 26px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.value-calculator summary {
+  display: flex;
+  align-items: center;
+  min-height: 56px;
+  color: var(--accent);
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.value-note {
+  max-width: 72ch;
+  margin: 4px 0 22px;
+  padding: 12px 14px;
+  border-left: 2px solid var(--package-plus);
+  background: var(--tint);
+  color: var(--text-soft);
+}
+
+.value-note strong { color: var(--text); }
+
+.value-calculator-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(22px, 4vw, 56px);
+  padding-bottom: 28px;
+}
+
+.value-inputs {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.value-inputs label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-soft);
+  font-size: 0.95rem;
+}
+
+.value-inputs label:has(select) {
+  grid-template-columns: minmax(0, 1fr) 220px;
+}
+
+.value-inputs small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.value-inputs :is(input, select) {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--field-line);
+  border-radius: 8px;
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+}
+
+.value-outputs dl {
+  margin: 0;
+}
+
+.value-outputs dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.value-outputs dt { color: var(--text-soft); }
+
+.value-outputs dd {
+  margin: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.value-cover {
+  margin: 18px 0 0;
+  color: var(--text-soft);
+  line-height: 1.6;
+}
+
+.value-cover strong { color: var(--text); }
+
+.value-small {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 760px) {
+  .value-calculator-grid { grid-template-columns: minmax(0, 1fr); }
+  .value-inputs label,
+  .value-inputs label:has(select) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .value-inputs :is(input, select) { text-align: left; }
+}
+
+.case-evidence {
+  margin-top: 34px;
+}
+
+.case-evidence h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 1.15rem;
+  font-weight: 570;
+}
+
+.case-evidence ul {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 32px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.case-evidence li {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.case-evidence li p {
+  margin: 0;
+  color: var(--text-soft);
+  line-height: 1.55;
+}
+
+.case-evidence .case-evidence-source {
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+}
+
+.case-evidence .case-evidence-limits {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.case-evidence-attribution {
+  max-width: 72ch;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 860px) {
+  .case-evidence ul { grid-template-columns: minmax(0, 1fr); }
 }

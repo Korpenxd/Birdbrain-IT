@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Accessibility, Gauge, Search, ShieldCheck } from "lucide-react";
+import { Accessibility, ExternalLink, Gauge, Search, ShieldCheck } from "lucide-react";
 import { CtaStrip, useLanguage } from "../components/site-shell";
 
 type Tool = {
@@ -85,24 +85,7 @@ function AuditSpeedometer({ sv, startAnimation }: { sv: boolean; startAnimation:
 
   useEffect(() => {
     const frameId = window.requestAnimationFrame(() => {
-      const makeScore = () => Math.floor(Math.random() * 100) + 1;
-      let nextScore = makeScore();
-
-      try {
-        const previousScore = Number.parseInt(
-          window.sessionStorage.getItem("birdbrain-audit-demo-score") ?? "",
-          10,
-        );
-
-        while (nextScore === previousScore) {
-          nextScore = makeScore();
-        }
-
-        window.sessionStorage.setItem("birdbrain-audit-demo-score", String(nextScore));
-      } catch {
-        // The random score still works when browser storage is unavailable.
-      }
-
+      const nextScore = Math.floor(Math.random() * 100) + 1;
       setScore(nextScore);
     });
 
@@ -411,7 +394,7 @@ function ToolAction({ tool, sv }: { tool: Tool; sv: boolean }) {
       rel="noopener noreferrer"
       aria-label={`${sv ? tool.action.sv : tool.action.en}: ${sv ? tool.title.sv : tool.title.en}`}
     >
-      {sv ? tool.action.sv : tool.action.en}
+      {sv ? tool.action.sv : tool.action.en} <ExternalLink aria-hidden="true" />
     </a>
   );
 }

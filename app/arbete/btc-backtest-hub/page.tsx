@@ -8,7 +8,7 @@ export default function BtcBacktestHubCasePage() {
   return (
     <>
       <JsonLd data={createProjectBreadcrumb("btc")} />
-      <CaseStudyPage projectKey="btc" />
+      <CaseStudyPage projectId="btc" />
     </>
   );
 }

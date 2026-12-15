@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { Raven, useLanguage } from "./components/site-shell";
+import { Arrow, Raven, useLanguage } from "./components/site-shell";
 
 export default function NotFound() {
   const { lang } = useLanguage();
@@ -13,7 +13,7 @@ export default function NotFound() {
       <h1>{sv ? "Den här sidan finns inte." : "This page doesn’t exist."}</h1>
       <p>{sv ? "Länken kan vara gammal eller felstavad." : "The link may be old or misspelled."}</p>
       <Link className="button button-primary" href="/">
-        {sv ? "Till startsidan" : "Back home"}
+        {sv ? "Till startsidan" : "Back home"} <Arrow />
       </Link>
     </main>
   );
