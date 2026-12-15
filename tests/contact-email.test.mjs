@@ -83,3 +83,44 @@ test("logged error details are reduced to safe codes", () => {
   assert.equal(errorType(odd), "unknown");
   assert.equal(errorType("a string"), "string");
 });
+
+import { buildContactEmail, escapeHtml } from "../app/lib/contact-email.ts";
+
+const enquiry = {
+  name: "Ada <b>Lovelace</b>",
+  email: "ada@example.com",
+  message: "Rad ett\n<script>alert('x')</script> & \"citat\"\nRad tre",
+  packageName: "Webbpaket",
+  receivedAt: new Date("2026-12-15T09:05:00Z"),
+};
+
+test("subject is unchanged from the live form", () => {
+  assert.equal(buildContactEmail(enquiry).subject, "Ny Webbpaket-förfrågan från Ada <b>Lovelace</b>");
+  assert.equal(
+    buildContactEmail({ ...enquiry, packageName: undefined }).subject,
+    "Ny Birdbrain IT-förfrågan från Ada <b>Lovelace</b>",
+  );
+});
+
+test("plain text keeps every detail, the message as written and a reply hint", () => {
+  const { text } = buildContactEmail(enquiry);
+  assert.match(text, /^Namn: Ada <b>Lovelace<\/b>$/m);
+  assert.match(text, /^E-post: ada@example\.com$/m);
+  assert.match(text, /^Gäller: Webbpaket$/m);
+  assert.match(text, /^Mottaget: 2026-12-15 10:05$/m);
+  assert.ok(text.includes(enquiry.message));
+  assert.match(text, /Svara på det här mejlet för att svara Ada <b>Lovelace<\/b> direkt \(ada@example\.com\)\./);
+  assert.doesNotMatch(buildContactEmail({ ...enquiry, packageName: undefined }).text, /Gäller:/);
+});
+
+test("HTML escapes every submitted value and loads nothing remote", () => {
+  const { html } = buildContactEmail(enquiry);
+  assert.ok(!html.includes("<script>"));
+  assert.ok(!html.includes("<b>Lovelace"));
+  assert.ok(html.includes("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt; &amp; &quot;citat&quot;"));
+  assert.ok(html.includes("Ada &lt;b&gt;Lovelace&lt;/b&gt;"));
+  assert.match(html, /white-space:pre-wrap/);
+  assert.doesNotMatch(html, /<img|<link|<script|https?:\/\/|url\(/i);
+  assert.match(html, /^<!DOCTYPE html><html lang="sv">/);
+  assert.equal(escapeHtml(`&<>"'`), "&amp;&lt;&gt;&quot;&#39;");
+});

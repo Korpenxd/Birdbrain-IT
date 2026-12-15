@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 
 import {
+  buildContactEmail,
   contactEmailPattern,
   errorType,
   logContactEvent,
@@ -101,6 +102,12 @@ export async function POST(request: Request) {
     }
 
     const resend = new Resend(apiKey);
+    const content = buildContactEmail({
+      name,
+      email,
+      message,
+      packageName: selectedPackage?.name.sv,
+    });
 
     const { data, error } = await resend.emails.send({
       from: contactFrom,
@@ -109,20 +116,9 @@ export async function POST(request: Request) {
       // Clicking Reply will reply to the visitor.
       replyTo: email,
 
-      subject: selectedPackage
-        ? `Ny ${selectedPackage.name.sv}-förfrågan från ${name}`
-        : `Ny Birdbrain IT-förfrågan från ${name}`,
-
-      text: [
-        "Ny förfrågan via birdbrain.it",
-        "",
-        `Namn: ${name}`,
-        `E-post: ${email}`,
-        ...(selectedPackage ? [`Gäller: ${selectedPackage.name.sv}`] : []),
-        "",
-        "Meddelande:",
-        message,
-      ].join("\n"),
+      subject: content.subject,
+      text: content.text,
+      html: content.html,
     });
 
     if (error) {

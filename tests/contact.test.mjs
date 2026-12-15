@@ -245,6 +245,9 @@ test("the sender, recipient and Reply-To come from configuration and the visitor
   assert.equal(sent.from, "Birdbrain IT <sender@birdbrain.it>");
   assert.deepEqual(sent.to, ["recipient@example.com"]);
   assert.equal(sent.reply_to, "private.visitor@example.org");
+  assert.match(sent.text, /Meddelande:\nPersonal enquiry text/);
+  assert.match(sent.html, /<!DOCTYPE html>/);
+  assert.ok(sent.html.includes("Personal enquiry text that must stay out of logs."));
 });
 
 test("production refuses to run without CONTACT_FROM instead of using the test sender", async () => {
