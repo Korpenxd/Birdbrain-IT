@@ -30,7 +30,7 @@
     "resend": "^6.18.1"
   },
   "devDependencies": {
-    "@cloudflare/vite-plugin": "1.37.1",
+    "@cloudflare/vite-plugin": "1.72.2",
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
@@ -48,7 +48,7 @@
     "typescript": "5.9.3",
     "vinext": "1.0.0-beta.7",
     "vite": "8.4.4",
-    "wrangler": "4.92.0"
+    "wrangler": "4.171.0"
   },
   "type": "module",
   "displayName": "Birdbrain IT"
