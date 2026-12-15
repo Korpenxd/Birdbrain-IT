@@ -69,3 +69,31 @@ settings are present and valid, otherwise `{"ok":false}` (503). It is meant
 for an uptime monitor. It checks configuration readiness only: it does not
 send email, call the email provider or prove delivery, and it never says
 which setting is wrong. Responses are never cached.
+
+## Database
+
+The site stores nothing in a database: enquiries go straight to email. The
+starter's optional Drizzle scaffold (`db/`, `drizzle/`, `drizzle.config.ts`,
+`examples/d1/`, the `db:generate` script, `drizzle-orm` and `drizzle-kit`) was
+removed in one commit ("Remove the unused Drizzle database scaffold").
+
+What stays, because it is the Sites hosting contract and does nothing while
+unused: `.openai/hosting.json` (`"d1": null`), the D1 binding wiring in
+`vite.config.ts`, and the step in `build/sites-vite-plugin.ts` that ships a
+`drizzle/` migrations folder when one exists.
+
+To add a database for a future feature:
+
+1. Start from the removed files: `git revert <that commit>`, or
+   `git checkout <that commit>~1 -- db drizzle drizzle.config.ts`, then
+   `npm install --save-exact drizzle-orm@<current> && npm install --save-dev --save-exact drizzle-kit@<current>`
+   and add the script `"db:generate": "bash scripts/sites-env.sh -- drizzle-kit generate"`.
+2. Set `"d1": "DB"` in `.openai/hosting.json` so Sites provisions the binding
+   (the local dev server then simulates it).
+3. Define tables in `db/schema.ts`, run `npm run db:generate`, and commit the
+   generated `drizzle/` migrations; the Sites build ships them.
+4. Before storing anything personal: update the privacy policy
+   (`app/integritet`), the retention rules in `app/lib/company.ts`, and the
+   processor list. A database is a new place where personal data lives.
+5. Run `npm audit`: `drizzle-kit` brought moderate development-only
+   advisories through `@esbuild-kit` when it was last installed.

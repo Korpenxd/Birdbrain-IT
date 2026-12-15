@@ -18,11 +18,9 @@
     "test:browser": "node tests/browser/site.mjs chromium firefox webkit",
     "verify:legal-gate": "node scripts/verify-legal-gate.mjs",
     "build:release": "cross-env LEGAL_RELEASE=production next build",
-    "lint": "bash scripts/sites-env.sh -- eslint . --ignore-pattern dist --ignore-pattern .next",
-    "db:generate": "bash scripts/sites-env.sh -- drizzle-kit generate"
+    "lint": "bash scripts/sites-env.sh -- eslint . --ignore-pattern dist --ignore-pattern .next"
   },
   "dependencies": {
-    "drizzle-orm": "0.45.2",
     "lucide-react": "^1.31.0",
     "next": "16.5.1",
     "react": "19.2.9",
@@ -39,7 +37,6 @@
     "@vitejs/plugin-rsc": "0.5.34",
     "axe-core": "4.11.4",
     "cross-env": "^10.1.0",
-    "drizzle-kit": "0.31.10",
     "eslint": "9.39.4",
     "eslint-config-next": "16.5.1",
     "playwright-core": "1.64.0",
