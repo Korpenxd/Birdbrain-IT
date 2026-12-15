@@ -1012,10 +1012,10 @@ export function ContactForm() {
               ? ". Det du skrivit finns kvar i formuläret."
               : ". What you wrote is still in the form."}
           </p>
-          <button className="contact-copy" type="button" onClick={handleCopy}>
+          <button className="contact-fallback-copy" type="button" onClick={handleCopy}>
             {sv ? "Kopiera meddelandet" : "Copy message"}
           </button>
-          <p className="contact-copy-status" role="status">
+          <p className="contact-fallback-status" role="status">
             {copyState === "copied" &&
               (sv
                 ? "Kopierat. Klistra in det i ditt mejl."

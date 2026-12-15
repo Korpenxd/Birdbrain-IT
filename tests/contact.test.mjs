@@ -352,8 +352,8 @@ test("the error state offers a mail link and a local copy without putting the en
 
   assert.match(form, /className="form-note form-note-error" role="alert"/);
   assert.match(form, /<a href=\{`mailto:\$\{CONTACT_EMAIL\}`\}>/);
-  assert.match(form, /className="contact-copy" type="button" onClick=\{handleCopy\}/);
-  assert.match(form, /className="contact-copy-status" role="status"/);
+  assert.match(form, /className="contact-fallback-copy" type="button" onClick=\{handleCopy\}/);
+  assert.match(form, /className="contact-fallback-status" role="status"/);
   assert.match(form, /navigator\.clipboard\.writeText/);
   // Nothing typed is put in a link, stored or logged.
   assert.doesNotMatch(form, /mailto:[^"`]*\?(body|subject)=/);

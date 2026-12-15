@@ -3015,7 +3015,7 @@ img {
   text-underline-offset: 3px;
 }
 
-.contact-form .contact-copy {
+.contact-form .contact-fallback-copy {
   min-height: 40px;
   padding: 0 16px;
   border: 1px solid rgba(130, 145, 175, 0.32);
@@ -3028,18 +3028,18 @@ img {
   cursor: pointer;
 }
 
-.contact-form .contact-copy:focus-visible {
+.contact-form .contact-fallback-copy:focus-visible {
   outline: 2px solid #8fa8ff;
   outline-offset: 3px;
 }
 
 @media (hover: hover) {
-  .contact-form .contact-copy:hover {
+  .contact-form .contact-fallback-copy:hover {
     border-color: rgba(143, 168, 255, 0.7);
   }
 }
 
-.contact-copy-status {
+.contact-fallback-status {
   margin: 0;
   font-size: 0.7rem;
 }
@@ -7421,11 +7421,11 @@ html[data-theme="light"] .contact-form .form-note.form-note-error {
   color: #b42343;
 }
 
-html[data-theme="light"] .contact-form .contact-copy {
+html[data-theme="light"] .contact-form .contact-fallback-copy {
   border-color: rgba(60, 72, 100, 0.35);
 }
 
-html[data-theme="light"] .contact-form .contact-copy:focus-visible {
+html[data-theme="light"] .contact-form .contact-fallback-copy:focus-visible {
   outline-color: #2b5fee;
 }
 
