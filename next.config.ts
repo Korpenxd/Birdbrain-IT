@@ -32,10 +32,18 @@ const securityHeaders = [
     : []),
 ];
 
+const staticAssetCache = "public, max-age=86400, stale-while-revalidate=604800";
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }];
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      // Artwork and images keep their names when replaced, so no `immutable`:
+      // browsers reuse them for a day, then refresh in the background for a week.
+      { source: "/images/:path*", headers: [{ key: "Cache-Control", value: staticAssetCache }] },
+      { source: "/favicon.svg", headers: [{ key: "Cache-Control", value: staticAssetCache }] },
+    ];
   },
 };
 

@@ -383,3 +383,83 @@ test("the error state offers a mail link and a local copy without putting the en
   // The form is only reset after a successful send.
   assert.match(form, /if \(!response\.ok\)[\s\S]*?throw[\s\S]*?form\.reset\(\);[\s\S]*?setSubmitState\("success"\)/);
 });
+
+test("an endless streamed body is cut off at the limit instead of being read to the end", async () => {
+  const before = providerRequests.length;
+  let pulled = 0;
+  let cancelled = false;
+  const chunk = new TextEncoder().encode("x".repeat(4096));
+  const endless = new ReadableStream({
+    pull(controller) { pulled += chunk.byteLength; controller.enqueue(chunk); },
+    cancel() { cancelled = true; },
+  });
+  const response = await worker.fetch(
+    new Request("http://localhost/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: endless, duplex: "half" }),
+    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  assert.equal(response.status, 413);
+  assert.ok(cancelled, "the stream is cancelled");
+  // The runtime reads a few chunks ahead of the handler; what matters is that
+  // reading stops near the 32 KB limit instead of continuing for ever.
+  assert.ok(pulled < 64_000, `read ${pulled} bytes`);
+  assert.equal(providerRequests.length, before);
+});
+
+test("a body over the limit is refused even without a Content-Length header", async () => {
+  const before = providerRequests.length;
+  const body = JSON.stringify({ ...validContact, message: "x".repeat(40_000) });
+  const stream = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode(body)); controller.close(); } });
+  const response = await worker.fetch(
+    new Request("http://localhost/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: stream, duplex: "half" }),
+    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  assert.equal(response.status, 413);
+  assert.equal(providerRequests.length, before);
+});
+
+test("addresses that could hold more than one recipient or a display name are refused", async () => {
+  const before = providerRequests.length;
+  for (const email of ["a,b@example.com", "Name <a@example.com>", "a@example.com;b@example.com", 'a"b@example.com', "a@exa(mple).com", "a b@example.com", "a@b@example.com"]) {
+    const response = await postContact({ ...validContact, email });
+    assert.equal(response.status, 400, email);
+  }
+  assert.equal(providerRequests.length, before);
+});
+
+test("control characters and line separators never reach the subject line", async () => {
+  const response = await postContact({ ...validContact, name: "Anna\u2028Bcc: x@y.z\u0007 Svensson" });
+  assert.equal(response.status, 200);
+  const sent = providerRequests.at(-1);
+  assert.doesNotMatch(sent.subject, /[\u0000-\u001f\u2028\u2029]/);
+  assert.doesNotMatch(sent.text.split("\n")[0], /[\u2028\u2029\u0007]/);
+});
+
+test("GET reports availability without details and without calling Resend", async () => {
+  const before = providerRequests.length;
+  const get = () => worker.fetch(
+    new Request("http://localhost/api/contact", { method: "GET" }),
+    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  const ready = await get();
+  assert.equal(ready.status, 200);
+  assert.deepEqual(await ready.json(), { ok: true });
+  assert.match(ready.headers.get("cache-control"), /no-store/);
+  assert.equal(ready.headers.get("cdn-cache-control"), "no-store");
+  assert.equal(ready.headers.get("vercel-cdn-cache-control"), "no-store");
+
+  const saved = process.env.CONTACT_TO;
+  delete process.env.CONTACT_TO;
+  try {
+    const broken = await get();
+    assert.equal(broken.status, 503);
+    const text = await broken.text();
+    assert.equal(text, JSON.stringify({ ok: false }));
+    assert.doesNotMatch(text, /CONTACT_TO|RESEND|missing/i);
+  } finally {
+    process.env.CONTACT_TO = saved;
+  }
+  assert.equal(providerRequests.length, before);
+});

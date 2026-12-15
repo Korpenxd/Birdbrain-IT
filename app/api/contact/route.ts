@@ -7,6 +7,7 @@ import {
   logContactEvent,
   providerErrorSummary,
   readContactConfig,
+  singleLineName,
 } from "../../lib/contact-email";
 import { getWebsitePackage } from "../../lib/packages";
 
@@ -22,6 +23,55 @@ interface ContactPayload {
 
 /** Well above the longest valid message, far below what would cost anything to read. */
 const maxBodyLength = 32_000;
+
+/** Never cached by browsers, Vercel's CDN or other proxies, so a broken setup shows at once. */
+const noStore = {
+  "Cache-Control": "private, no-store, max-age=0",
+  "CDN-Cache-Control": "no-store",
+  "Vercel-CDN-Cache-Control": "no-store",
+};
+
+/**
+ * Configuration readiness check for uptime monitoring: 200 {"ok":true} when the
+ * required settings are present and valid, otherwise 503 {"ok":false}.
+ * It does not send email, call Resend or test delivery, and never says which
+ * setting is wrong (that goes to the server log as name and reason only).
+ */
+export async function GET() {
+  const configured = readContactConfig(process.env, process.env.NODE_ENV === "production").ok;
+  return Response.json(
+    { ok: configured },
+    { status: configured ? 200 : 503, headers: noStore },
+  );
+}
+
+/**
+ * Reads at most `limit` bytes. Stops and cancels the stream as soon as the
+ * limit is passed, so an oversized or endless body is never held in memory.
+ */
+async function readLimitedText(request: Request, limit: number): Promise<string | null> {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    received += value.byteLength;
+    if (received > limit) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
 
 export async function POST(request: Request) {
   const configuration = readContactConfig(
@@ -63,7 +113,15 @@ export async function POST(request: Request) {
   let body: ContactPayload;
 
   try {
-    const parsed: unknown = JSON.parse(await request.text());
+    // The header check above does not cover a client that sends no Content-Length.
+    const raw = await readLimitedText(request, maxBodyLength);
+    if (raw === null) {
+      return Response.json(
+        { error: "The message is too long." },
+        { status: 413 },
+      );
+    }
+    const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) throw new TypeError("Expected an object.");
     body = parsed;
   } catch (error) {
@@ -102,7 +160,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const name = body.name.replace(/[\r\n]/g, " ").trim();
+    const name = singleLineName(body.name);
     const email = body.email.trim().toLowerCase();
     const message = body.message.trim();
     const selectedPackage = getWebsitePackage(body.packageId);

@@ -1,0 +1,71 @@
+# Maintenance
+
+How this repository is checked and updated. It holds no secrets: configuration
+lives in the hosting provider's environment settings.
+
+## Checks
+
+Run the same sequence as CI (`.github/workflows/ci.yml`):
+
+```sh
+npm ci
+npm run typecheck          # next typegen, then tsc without incremental state
+npx eslint . --ignore-pattern outputs --ignore-pattern dist --ignore-pattern .next
+bash scripts/build-verified.sh   # Sites (vinext) build; needs GNU timeout
+npm run test:unit
+npm run verify:legal-gate  # a production build must refuse incomplete legal details
+npx next build
+npx next start -p 3000 &   # then:
+BASE_URL=http://localhost:3000 npm run test:browser
+```
+
+`npm run typecheck` regenerates route types from `app/` before checking, so
+results never depend on an old `.next/types` folder.
+
+The browser suite needs Playwright's browsers (`npx playwright-core install`).
+It checks both languages and themes, desktop and phone widths, accessibility
+(axe, WCAG 2.1 AA), keyboard focus, reduced motion, the contact form against a
+mocked API, and security headers. Run it against a production build: the dev
+server shows placeholders on purpose and has no CSP, so it fails there.
+
+CI uses no secrets and needs no other repository. The cross-check with the
+planner's package data (`check-commercial-sync.mjs` in the planner repository)
+is run locally before releasing either project.
+
+## Legal release gate
+
+`app/lib/company.ts` lists the legal details and confirmations that must be
+complete before a production release. `next.config.ts` and `vite.config.ts`
+refuse a production build while any are open. `npm run check:legal` lists them.
+Never fill in a value or a `confirmedOn` date that has not been confirmed.
+
+## Dependency updates
+
+Dependabot (`.github/dependabot.yml`) opens grouped pull requests: weekly for
+npm (compatible versions only), monthly for GitHub Actions. Nothing merges
+automatically.
+
+For each pull request:
+
+1. Wait for CI to pass. Never merge on a failure.
+2. Read the release notes for the production group, and for Next.js, React,
+   vinext or the Cloudflare tooling even in patch releases.
+3. For build tooling (vinext, Vite, Cloudflare, Next.js), also run
+   `npm run dev` and look at the home page, `/kontakt` and `/integritet`.
+4. Merge one group at a time. Check the preview deployment before promoting.
+5. To undo: revert the merge commit, or roll back the deployment.
+
+Major versions are not proposed weekly. Plan them as their own change.
+Security updates arrive separately when Dependabot security updates are
+enabled in the repository settings.
+
+Actions in the workflow are pinned to full commit SHAs with the version in a
+comment. Dependabot updates both.
+
+## Contact form availability
+
+`GET /api/contact` answers `{"ok":true}` (200) when the contact form's
+settings are present and valid, otherwise `{"ok":false}` (503). It is meant
+for an uptime monitor. It checks configuration readiness only: it does not
+send email, call the email provider or prove delivery, and it never says
+which setting is wrong. Responses are never cached.

@@ -1,0 +1,36 @@
+# Dependency update proposals. Pull requests only: nothing merges automatically.
+# Review process: docs/MAINTENANCE.md ("Dependency updates").
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    groups:
+      # One pull request for compatible updates of what ships to visitors.
+      production:
+        dependency-type: production
+        update-types: [minor, patch]
+      # One pull request for compatible updates of tooling.
+      development:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Major versions need a planned upgrade, not a weekly pull request.
+      # Security fixes still arrive through Dependabot security updates.
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Stockholm
+    groups:
+      actions:
+        patterns: ["*"]

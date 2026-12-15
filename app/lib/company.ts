@@ -149,12 +149,69 @@ export function missingMandatoryDisclosures(entity: Readonly<Record<LegalFieldId
   return missing;
 }
 
-/** Everything that must be confirmed before production, in readable form. Empty when ready. */
-export function legalReleaseBlockers(): string[] {
-  const blockers = missingMandatoryDisclosures().map((id) => `${LEGAL_ENTITY[id].label.en} is not confirmed`);
-  if (!PRIVACY_POLICY_EFFECTIVE.value) blockers.push("Privacy policy effective date is not set");
-  for (const item of Object.values(RELEASE_CONFIRMATIONS)) {
+export type LegalReleaseConfig = {
+  entity: Readonly<Record<LegalFieldId, LegalField>>;
+  policyEffective: LegalField;
+  confirmations: Readonly<Record<string, { confirmedOn: string | null; description: string }>>;
+  /** For tests; defaults to now. */
+  today?: Date;
+};
+
+const PLACEHOLDER_HINTS = /utveckling:|development:|placeholder|todo|tbd|xxx|test value|example/i;
+
+/** A real calendar date written YYYY-MM-DD, not in the future. */
+export function isConfirmationDate(value: string | null | undefined, today = new Date()): boolean {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return false;
+  return date.getTime() <= Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+}
+
+/** Swedish organisation number NNNNNN-NNNN with a valid Luhn check digit. */
+export function isSwedishOrganisationNumber(value: string): boolean {
+  if (!/^\d{6}-\d{4}$/.test(value)) return false;
+  const digits = value.replace("-", "").split("").map(Number);
+  const sum = digits.reduce((total, digit, index) => {
+    const weighted = index % 2 === 0 ? digit * 2 : digit;
+    return total + (weighted > 9 ? weighted - 9 : weighted);
+  }, 0);
+  return sum % 10 === 0;
+}
+
+/** Why a value cannot be published, or null when it looks valid. */
+function legalFieldProblem(id: LegalFieldId, field: LegalField, entity: LegalReleaseConfig["entity"], today: Date): string | null {
+  const value = field.value?.trim() ?? "";
+  if (!value) return "is not confirmed";
+  if (value !== field.value) return "has leading or trailing spaces";
+  if (PLACEHOLDER_HINTS.test(value)) return "looks like a placeholder";
+  if (!isConfirmationDate(field.confirmedOn, today)) return "has no valid confirmation date (YYYY-MM-DD, not in the future)";
+  if (id === "legalName") {
+    if (value === BRAND.name) return "is the brand, not a registered company name";
+    if (!/\b(AB|aktiebolag)\b/i.test(value)) return "must contain \"AB\" or \"aktiebolag\" (aktiebolagslagen)";
+  }
+  if (id === "organisationNumber" && !isSwedishOrganisationNumber(value)) return "must be NNNNNN-NNNN with a valid check digit";
+  if (id === "vatNumber") {
+    const organisationNumber = entity.organisationNumber.value?.replace("-", "") ?? "";
+    if (!/^SE\d{12}$/.test(value)) return "must be SE followed by 12 digits";
+    if (organisationNumber && value !== `SE${organisationNumber}01`) return "does not match the organisation number (SE + number + 01)";
+  }
+  return null;
+}
+
+/** Everything that must be fixed before production, in readable form. Empty when ready. */
+export function legalReleaseBlockers(config: LegalReleaseConfig = { entity: LEGAL_ENTITY, policyEffective: PRIVACY_POLICY_EFFECTIVE, confirmations: RELEASE_CONFIRMATIONS }): string[] {
+  const today = config.today ?? new Date();
+  const blockers: string[] = [];
+  for (const id of MANDATORY_DISCLOSURES) {
+    const problem = legalFieldProblem(id, config.entity[id], config.entity, today);
+    if (problem) blockers.push(`${config.entity[id].label.en} ${problem}`);
+  }
+  const effective = config.policyEffective.value;
+  if (!effective) blockers.push("Privacy policy effective date is not set");
+  else if (!isConfirmationDate(effective, new Date(8.64e15))) blockers.push("Privacy policy effective date must be YYYY-MM-DD");
+  for (const item of Object.values(config.confirmations)) {
     if (!item.confirmedOn) blockers.push(item.description);
+    else if (!isConfirmationDate(item.confirmedOn, today)) blockers.push(`Invalid confirmation date for: ${item.description}`);
   }
   return blockers;
 }

@@ -9,7 +9,14 @@ export type ContactEnvName = (typeof CONTACT_ENV_NAMES)[number];
 export const DEVELOPMENT_FALLBACK_FROM = "Birdbrain IT <onboarding@resend.dev>";
 const TEST_SENDER_DOMAIN = "resend.dev";
 
-export const contactEmailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// One address: no spaces, no second @, and none of the characters that let a
+// header value hold more than one address or a display name (<>(),;:"[]\).
+export const contactEmailPattern = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:"]+$/;
+
+/** A name for the subject line: control characters and line separators become spaces. */
+export function singleLineName(value: string) {
+  return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
+}
 
 export type ContactConfig = { apiKey: string; to: string; from: string };
 
