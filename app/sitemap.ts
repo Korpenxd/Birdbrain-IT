@@ -17,6 +17,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/insikter/driva-eget-som-utvecklare",
     "/verktyg",
     "/kontakt",
+    "/integritet",
   ];
 
   return routes.map((route) => ({

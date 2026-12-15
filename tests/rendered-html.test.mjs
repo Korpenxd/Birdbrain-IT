@@ -38,7 +38,7 @@ test("all public routes render successfully", async () => {
     "/insikter", "/insikter/5-saker-innan-ett-nytt-projekt",
     "/insikter/darfor-enkel-design-ar-bast", "/insikter/driva-eget-som-utvecklare",
     "/verktyg", "/kontakt", "/kontakt?paket=webbpaket",
-    "/kontakt?paket=webbpaket-plus", "/kontakt?paket=unknown",
+    "/kontakt?paket=webbpaket-plus", "/kontakt?paket=unknown", "/integritet",
   ];
 
   for (const pathname of publicRoutes) await render(pathname);
@@ -235,4 +235,23 @@ test("services and process pages talk about outcomes and conditional timing", as
   const process = await render("/process");
   assert.match(process, /Hur lång tid det tar beror på omfattningen, materialet och din återkoppling/);
   assert.match(process, /Vi pratar om dina kunder/);
+});
+
+test("production pages never show development placeholders for company details", async () => {
+  for (const pathname of ["/", "/kontakt", "/integritet"]) {
+    const html = await render(pathname);
+    assert.doesNotMatch(html, /data-dev-placeholder|Utveckling: |Development: /, pathname);
+    assert.doesNotMatch(html, /Birdbrain IT AB/, pathname);
+  }
+});
+
+test("the privacy policy is linked from the footer and the contact form", async () => {
+  const html = await render("/kontakt");
+  assert.match(html, /class="form-privacy-note"[\s\S]*?href="\/integritet"/);
+  assert.match(html, /class="footer-legal"[\s\S]*?href="\/integritet"/);
+  const policy = await render("/integritet");
+  for (const heading of ["Vem som ansvarar", "Rätt att invända mot marknadsföring", "Dina rättigheter", "Kakor och lagring i webbläsaren"]) {
+    assert.match(policy, new RegExp(heading), heading);
+  }
+  assert.match(policy, /imy\.se/);
 });

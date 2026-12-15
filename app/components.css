@@ -2342,3 +2342,209 @@ html[data-theme="light"] .package-card {
 @media (max-width: 860px) {
   .case-evidence ul { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Legal: footer company details, privacy notice and the privacy policy.
+   Placeholders exist only in development and are styled to be impossible to miss. */
+.footer-legal {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 22px;
+  margin-top: 2px;
+  font-size: 0.86rem;
+}
+
+.site-footer .footer-legal p {
+  grid-column: auto;
+  margin: 0;
+  font-size: inherit;
+}
+
+.footer-legal-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+}
+
+.footer-legal-details > div {
+  display: flex;
+  gap: 6px;
+}
+
+.footer-legal-details dd {
+  margin: 0;
+}
+
+.footer-legal a {
+  padding: 8px 0;
+  color: var(--text-soft);
+}
+
+.legal-placeholder {
+  padding: 1px 6px;
+  border: 1px dashed #ff9b5e;
+  border-radius: 4px;
+  background: rgb(255 155 94 / 0.12);
+  color: var(--text);
+  font-style: italic;
+}
+
+html[data-theme="light"] .legal-placeholder {
+  border-color: #b4521a;
+  background: rgb(180 82 26 / 0.08);
+}
+
+.form-privacy-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.form-privacy-note a {
+  color: var(--text-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.legal-effective {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.legal-layout {
+  display: grid;
+  grid-template-columns: minmax(190px, 250px) minmax(0, 700px);
+  gap: clamp(36px, 8vw, 130px);
+  margin-top: clamp(32px, 4vw, 56px);
+  padding-top: clamp(30px, 4vw, 48px);
+  border-top: 1px solid var(--line);
+}
+
+.legal-toc {
+  position: sticky;
+  top: 110px;
+  align-self: start;
+}
+
+.legal-toc > p {
+  margin: 0 0 14px;
+  font-weight: 570;
+}
+
+.legal-toc ol {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legal-toc a {
+  display: inline-block;
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 0.97rem;
+  line-height: 1.45;
+}
+
+.legal-body {
+  min-width: 0;
+}
+
+.legal-body > section {
+  scroll-margin-top: 110px;
+}
+
+.legal-body > section + section {
+  margin-top: 44px;
+}
+
+.legal-body h2 {
+  margin: 0 0 12px;
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
+  font-weight: 570;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.legal-body :is(p, li, dd, dt) {
+  color: var(--text-soft);
+  font-size: 1.04rem;
+  line-height: 1.7;
+}
+
+.legal-body p {
+  margin: 0;
+}
+
+.legal-body p + p,
+.legal-body ul + p,
+.legal-body .legal-details + p {
+  margin-top: 14px;
+}
+
+.legal-body ul {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding-left: 1.2em;
+}
+
+.legal-body li::marker {
+  color: var(--accent);
+}
+
+.legal-body strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.legal-body a:not(.text-link) {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.legal-details {
+  display: grid;
+  gap: 4px;
+  margin: 14px 0 0;
+}
+
+.legal-details > div {
+  display: grid;
+  grid-template-columns: minmax(150px, max-content) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.legal-details dt {
+  color: var(--muted);
+}
+
+.legal-details dd {
+  margin: 0;
+}
+
+.legal-contact {
+  margin-top: 48px !important;
+}
+
+@media (max-width: 860px) {
+  .legal-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+
+  .legal-toc {
+    position: static;
+  }
+
+  .legal-details > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

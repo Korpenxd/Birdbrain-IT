@@ -20,6 +20,8 @@ import {
 import { getPageRavenNetwork } from "./raven-networks";
 import { buildAuditContactPrefill } from "../lib/audit-contact";
 import { buildPlannerContactPrefill } from "../lib/planner-contact";
+import { BRAND, LEGAL_ENTITY } from "../lib/company";
+import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
 import { getWebsitePackage, type WebsitePackageId } from "../lib/packages";
 import { projectPath, type LocalizedText, type Project, type ProjectAccent } from "../lib/projects";
 
@@ -377,13 +379,25 @@ function SiteFooter() {
           </Link>
         ))}
       </nav>
-      <a className="footer-email" href="mailto:Hello@birdbrain.it">Hello@birdbrain.it</a>
+      <a className="footer-email" href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
       <p>
-        © {new Date().getFullYear()} Birdbrain IT.{" "}
+        © {new Date().getFullYear()} {BRAND.name}.{" "}
         <span className="site-footer-location-copy">
           {lang === "sv" ? "Byggt med omtanke i Alingsås." : "Thoughtfully built in Alingsås."}
         </span>
       </p>
+      <div className="footer-legal" aria-label={lang === "sv" ? "Företagsuppgifter" : "Company details"} role="group">
+        {hasLegalValue(LEGAL_ENTITY.legalName) && (
+          <p>
+            {lang === "sv" ? `${BRAND.name} drivs av ` : `${BRAND.name} is run by `}
+            <LegalValue field={LEGAL_ENTITY.legalName} lang={lang} />.
+          </p>
+        )}
+        <CompanyDetails className="footer-legal-details" lang={lang} fields={["organisationNumber", "registeredMunicipality", "vatNumber"]} />
+        <Link href="/integritet" aria-current={pathname === "/integritet" ? "page" : undefined}>
+          {lang === "sv" ? "Integritetspolicy" : "Privacy policy"}
+        </Link>
+      </div>
     </footer>
   );
 }
@@ -773,7 +787,7 @@ export function ProjectCard({
   );
 }
 
-const CONTACT_EMAIL = "Hello@birdbrain.it";
+const CONTACT_EMAIL = BRAND.email;
 
 // Builds the text a visitor can paste into their own email when sending fails.
 // It stays in the page and the clipboard: it is never put in a URL or logged.
@@ -1016,6 +1030,13 @@ export function ContactForm() {
           autoComplete="off"
         />
       </label>
+
+      <p className="form-privacy-note">
+        {sv
+          ? "Jag använder dina uppgifter för att svara dig. Leder förfrågan inte till ett uppdrag raderas den normalt sex månader efter vår senaste kontakt. "
+          : "I use your details to reply to you. If the enquiry does not lead to a project, it is normally deleted six months after our last contact. "}
+        <Link href="/integritet">{sv ? "Läs integritetspolicyn" : "Read the privacy policy"}</Link>
+      </p>
 
       <button
         className="button button-primary button-full"

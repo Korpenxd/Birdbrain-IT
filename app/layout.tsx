@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { SiteShell } from "./components/site-shell";
-import { absoluteUrl, DEFAULT_DESCRIPTION, DEFAULT_SOCIAL_IMAGE, JsonLd, SITE_NAME, SITE_ORIGIN } from "./lib/seo";
+import { organizationStructuredData } from "./lib/company";
+import { DEFAULT_DESCRIPTION, DEFAULT_SOCIAL_IMAGE, JsonLd, SITE_NAME, SITE_ORIGIN } from "./lib/seo";
 import "./globals.css";
 import "./components.css";
 
@@ -75,19 +76,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                 inLanguage: "sv-SE",
                 publisher: { "@id": `${SITE_ORIGIN}/#organization` },
               },
-              {
-                "@type": "Organization",
-                "@id": `${SITE_ORIGIN}/#organization`,
-                name: SITE_NAME,
-                url: SITE_ORIGIN,
-                logo: absoluteUrl("/favicon.svg"),
-                email: "Hello@birdbrain.it",
-                founder: {
-                  "@type": "Person",
-                  name: "Adam Ström",
-                  url: absoluteUrl("/om-mig"),
-                },
-              },
+              organizationStructuredData(),
             ],
           }}
         />

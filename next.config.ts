@@ -1,4 +1,9 @@
 import type { NextConfig } from "next";
+import { assertLegalReleaseReady } from "./app/lib/company";
+
+// Release gate: a production build fails while company details or release
+// confirmations are missing. Local and preview builds are not affected.
+assertLegalReleaseReady(process.env);
 
 /* The site loads everything from its own address: no analytics, embeds or outside fonts.
    Inline scripts are allowed because the pages are prerendered and carry their data in

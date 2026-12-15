@@ -2,6 +2,10 @@ import vinext from "vinext";
 import { defineConfig } from "vite";
 import hostingConfig from "./.openai/hosting.json";
 import { sites } from "./build/sites-vite-plugin";
+import { assertLegalReleaseReady } from "./app/lib/company";
+
+// Same release gate as next.config.ts.
+assertLegalReleaseReady(process.env);
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   "00000000-0000-4000-8000-000000000000";
