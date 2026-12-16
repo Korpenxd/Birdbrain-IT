@@ -67,6 +67,15 @@ Major versions are not proposed weekly. Plan them as their own change.
 Security updates arrive separately when Dependabot security updates are
 enabled in the repository settings.
 
+Known advisories, deferred on purpose (production audit: 0):
+
+- `satori` via `vinext` → `@vercel/og` (moderate). Reachable only when an
+  Open Graph image is generated at runtime; the site uses a static image.
+  Fixed by vinext 1.4.9, to be planned as its own change.
+- `semver` GHSA-rfgr-cjwv-66j6 (moderate, published December 2026). Only in
+  ESLint tooling (6.3.1 and 7.8.0); production dependencies use the fixed
+  7.8.6. Left to the weekly development update.
+
 Actions in the workflow are pinned to full commit SHAs with the version in a
 comment. Dependabot updates both.
 

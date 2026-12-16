@@ -151,14 +151,18 @@ for (const engine of engines) {
     await context.close();
   }
 
-  // Planner handoffs: an earlier Planner's plan stays unchanged, is labelled
-  // historical and never becomes a current package selection.
+  // Planner handoffs: a package choice is confirmed only by today's price for
+  // that package. Anything else stays unchanged in the message, is labelled,
+  // and is never submitted as a current package selection.
   const planner = "https://planner.birdbrain.it/s/K7f2Qa";
   const handoffs = [
-    { name: "legacy sv", lang: "sv", params: { planner, lang: "sv", type: "Företagswebbplats", scope: "Upp till 5 sidor", estimate: "16 900 kr", paket: "webbpaket" }, historical: true, packageId: null, text: ["Omfattning: Upp till 5 sidor", "Historisk uppskattning från planeraren, inte bindande:\n16 900 kr"] },
-    { name: "legacy en", lang: "en", params: { planner, lang: "en", type: "Business website", scope: "Up to 5 pages", estimate: "16 900 kr", paket: "webbpaket" }, historical: true, packageId: null, text: ["Scope: Up to 5 pages", "Historical Planner estimate, not binding:\n16 900 kr"] },
-    { name: "current sv", lang: "sv", params: { planner, lang: "sv", scope: "Två sidor", estimate: "Fast paketpris 14 875 kr (inkl. moms)", paket: "webbpaket" }, historical: false, packageId: "webbpaket", text: ["Valt paket: Webbpaket", "Uppskattad projektkostnad:"] },
-    { name: "website package link", lang: "sv", params: { paket: "webbpaket-plus" }, historical: false, packageId: "webbpaket-plus", text: [] },
+    { name: "legacy sv", lang: "sv", params: { planner, lang: "sv", type: "Företagswebbplats", scope: "Upp till 5 sidor", estimate: "16 900 kr", paket: "webbpaket" }, unverified: true, packageId: null, text: ["Omfattning: Upp till 5 sidor", "Uppskattning från planeraren, inte bindande:\n16 900 kr"] },
+    { name: "legacy en", lang: "en", params: { planner, lang: "en", type: "Business website", scope: "Up to 5 pages", estimate: "16 900 kr", paket: "webbpaket" }, unverified: true, packageId: null, text: ["Scope: Up to 5 pages", "Planner estimate, not binding:\n16 900 kr"] },
+    { name: "old and new price mixed", lang: "en", params: { planner, lang: "en", scope: "One page", estimate: "14 875 kr – 16 900 kr (incl. VAT)", paket: "webbpaket" }, unverified: true, packageId: null, text: ["Planner estimate, not binding:\n14 875 kr – 16 900 kr"] },
+    { name: "package without estimate", lang: "sv", params: { planner, lang: "sv", scope: "En sida", paket: "webbpaket" }, unverified: true, packageId: null, text: ["Paket valt i planeraren (stämmer inte med dagens paket): Webbpaket"] },
+    { name: "saved legacy plan reopened with Plus", lang: "en", params: { planner, lang: "en", scope: "Up to 5 pages", estimate: "Fixed package price 21 900 kr (excl. VAT)", paket: "webbpaket-plus" }, unverified: false, packageId: "webbpaket-plus", text: ["Selected package: Website Package Plus", "Estimated project cost:\nFixed package price 21 900 kr"] },
+    { name: "current sv", lang: "sv", params: { planner, lang: "sv", scope: "Två sidor", estimate: "Fast paketpris 14 875 kr (inkl. moms)", paket: "webbpaket" }, unverified: false, packageId: "webbpaket", text: ["Valt paket: Webbpaket", "Uppskattad projektkostnad:"] },
+    { name: "website package link", lang: "sv", params: { paket: "webbpaket-plus" }, unverified: false, packageId: "webbpaket-plus", text: [] },
   ];
   for (const handoff of handoffs) {
     const context = await newContext(browser, { lang: "sv", theme: "dark", width: 390 });
@@ -173,12 +177,12 @@ for (const engine of engines) {
     const message = await page.inputValue('textarea[name="message"]');
     for (const text of handoff.text) check(message.includes(text), `${tag}: message has "${text.split("\n")[0]}"`);
     check(await page.evaluate(() => document.documentElement.lang) === handoff.lang, `${tag}: page language ${handoff.lang}`);
-    const note = await page.locator(".contact-historical-plan").count();
-    check(note === (handoff.historical ? 1 : 0), `${tag}: historical note ${handoff.historical ? "shown" : "absent"}`);
-    if (handoff.historical) {
-      const noteText = await page.locator(".contact-historical-plan").innerText();
+    const note = await page.locator(".contact-unverified-plan").count();
+    check(note === (handoff.unverified ? 1 : 0), `${tag}: package note ${handoff.unverified ? "shown" : "absent"}`);
+    if (handoff.unverified) {
+      const noteText = await page.locator(".contact-unverified-plan").innerText();
       check(noteText.includes("11 900 kr") && noteText.includes("21 900 kr"), `${tag}: today's packages shown separately`);
-      check(!message.includes("11 900"), `${tag}: message keeps the historical figures only`);
+      check(!message.includes("11 900"), `${tag}: message keeps the plan's own figures only`);
     }
     if (engine === "chromium") {
       await page.addScriptTag({ content: axeSource });

@@ -24,7 +24,7 @@ const SCOPE_MAX_PAGES: Record<string, number> = {
   "6–10 sidor": 10, "6–10 pages": 10, "11–20 sidor": 20, "11–20 pages": 20,
   "20+ sidor": Number.POSITIVE_INFINITY, "20+ pages": Number.POSITIVE_INFINITY,
 };
-/** Scope labels only the Planner before December 2026 produced. */
+/** The scope label from before December 2026; the current Planner still sends it for saved plans. */
 const LEGACY_SCOPES = new Set(["Upp till 5 sidor", "Up to 5 pages"]);
 const VAT_MULTIPLIER = 1.25;
 
@@ -71,30 +71,35 @@ function amountsIn(text: string): number[] {
 }
 
 /**
- * Whether a Planner handoff matches the packages on sale now.
+ * Whether a Planner handoff's package choice can be confirmed against the
+ * packages on sale now.
  *
- * Planner links carry no version, so a plan counts as historical when it has
- * a scope only the earlier Planner used, a selected package whose page limit
- * the scope exceeds, or a selected package whose estimate does not contain
- * today's package price (excluding or including VAT). Historical plans are
- * kept exactly as submitted and labelled; they are never mapped to the
- * current offer.
+ * Planner links carry no version, and the current Planner still sends the
+ * legacy "Up to 5 pages" label for plans saved before December 2026, so the
+ * scope label alone says nothing about which offer a plan used. The selected
+ * package's price does: a package choice is confirmed only when the estimate
+ * names today's price for that package (excluding or including VAT) and no
+ * other amount, and the scope does not exceed the package's page limit.
+ * A package choice with a missing, unreadable or different estimate is
+ * "unverified": it is kept exactly as submitted, labelled, and never sent as
+ * a current package selection. Without a package there is no fixed price to
+ * compare; the estimate is passed on as the Planner's estimate.
  */
-export function plannerHandoffStatus(search: string, packages: readonly CurrentPackageTerms[]): "none" | "current" | "historical" {
+export function plannerHandoffStatus(search: string, packages: readonly CurrentPackageTerms[]): "none" | "current" | "unverified" {
   const params = new URLSearchParams(search);
-  if (!hasPlannerContext(params)) return "none";
-  const scope = allowedDisplayValue(params.get("scope"), ALLOWED_SCOPES);
-  const estimate = safeDisplayValue(params.get("estimate"));
-  if (scope && LEGACY_SCOPES.has(scope)) return "historical";
+  // Only Planner data makes a handoff; a package link with just a language is a website link.
+  if (!["planner", "estimate", "scope", "type", "direction"].some((name) => params.has(name))) return "none";
   const packageId = params.get("paket");
-  const selected = packageId ? packages.find((item) => item.id === packageId) : undefined;
-  if (selected) {
-    if (scope && SCOPE_MAX_PAGES[scope] > selected.maxPages) return "historical";
-    if (estimate) {
-      const prices = [selected.priceExVatValue, Math.round(selected.priceExVatValue * VAT_MULTIPLIER)];
-      if (!amountsIn(estimate).some((amount) => prices.includes(amount))) return "historical";
-    }
-  }
+  if (!packageId) return "current";
+  const selected = packages.find((item) => item.id === packageId);
+  if (!selected) return "current"; // Unknown package ids are dropped, never shown or sent.
+  const scope = allowedDisplayValue(params.get("scope"), ALLOWED_SCOPES);
+  // The legacy scope's page count is unknown (1–5); the Planner asks the customer to confirm it.
+  if (scope && !LEGACY_SCOPES.has(scope) && SCOPE_MAX_PAGES[scope] > selected.maxPages) return "unverified";
+  const estimate = safeDisplayValue(params.get("estimate"));
+  const amounts = estimate ? amountsIn(estimate) : [];
+  const prices = [selected.priceExVatValue, Math.round(selected.priceExVatValue * VAT_MULTIPLIER)];
+  if (!amounts.length || !amounts.every((amount) => prices.includes(amount))) return "unverified";
   return "current";
 }
 
@@ -106,7 +111,7 @@ export function buildPlannerContactPrefill(search: string, packages: readonly Cu
   if (currentValue.trim()) return currentValue;
 
   const params = new URLSearchParams(search);
-  const historical = plannerHandoffStatus(search, packages) === "historical";
+  const unverified = plannerHandoffStatus(search, packages) === "unverified";
   const plannerUrl = validatePlannerSummaryUrl(params.get("planner"));
 
   const locale = params.get("lang") === "en" ? "en" : "sv";
@@ -123,24 +128,24 @@ export function buildPlannerContactPrefill(search: string, packages: readonly Cu
   const lines = locale === "sv"
     ? ["Hej!", "", "Jag har fyllt i Webbplatsplaneraren och vill gärna diskutera det här projektet.", ""]
     : ["Hello!", "", "I completed the Website Planner and would like to discuss this project.", ""];
-  if (historical) {
+  if (unverified) {
     lines.push(locale === "sv"
-      ? "Planen gjordes i en tidigare version av planeraren. Uppgifterna nedan är oförändrade från planen, och uppskattningen är historisk och inte bindande."
-      : "This plan was made in an earlier version of the Planner. The details below are unchanged from the plan, and the estimate is historical and not binding.", "");
+      ? "Paketvalet i planen stämmer inte med dagens paket, till exempel för att planen gjordes i en tidigare version av planeraren. Uppgifterna nedan är oförändrade från planen, och uppskattningen är inte bindande."
+      : "The package choice in this plan does not match today's packages, for example because it was made in an earlier version of the Planner. The details below are unchanged from the plan, and the estimate is not binding.", "");
   }
 
   if (websiteType) lines.push(`${locale === "sv" ? "Webbplatstyp" : "Website type"}: ${websiteType}`);
   if (scope) lines.push(`${locale === "sv" ? "Omfattning" : "Scope"}: ${scope}`);
   if (direction) lines.push(`${locale === "sv" ? "Visuell riktning" : "Design direction"}: ${direction}`);
   if (selectedPackage) {
-    const label = historical
-      ? (locale === "sv" ? "Paket valt i planeraren (tidigare erbjudande)" : "Package chosen in the Planner (earlier offer)")
+    const label = unverified
+      ? (locale === "sv" ? "Paket valt i planeraren (stämmer inte med dagens paket)" : "Package chosen in the Planner (does not match today's packages)")
       : (locale === "sv" ? "Valt paket" : "Selected package");
     lines.push(`${label}: ${selectedPackage[locale]}`);
   }
   if (estimate) {
-    const label = historical
-      ? (locale === "sv" ? "Historisk uppskattning från planeraren, inte bindande" : "Historical Planner estimate, not binding")
+    const label = unverified
+      ? (locale === "sv" ? "Uppskattning från planeraren, inte bindande" : "Planner estimate, not binding")
       : (locale === "sv" ? "Uppskattad projektkostnad" : "Estimated project cost");
     lines.push("", `${label}:`, estimate);
   }

@@ -103,43 +103,73 @@ const legacy = {
   sv: { planner: shortPlannerUrl, lang: "sv", type: "Företagswebbplats", scope: "Upp till 5 sidor", estimate: "16 900 kr", paket: "webbpaket" },
   en: { planner: shortPlannerUrl, lang: "en", type: "Business website", scope: "Up to 5 pages", estimate: "16 900 kr", paket: "webbpaket" },
 };
+const status = (params) => plannerHandoffStatus(`?${new URLSearchParams(params)}`, WEBSITE_PACKAGES);
 
-test("a legacy Planner handoff is kept unchanged and labelled historical in both languages", () => {
+test("a legacy Planner handoff is kept unchanged and labelled as not matching today's packages, in both languages", () => {
   const sv = buildPlannerContactPrefill(`?${new URLSearchParams(legacy.sv)}`);
-  assert.match(sv, /tidigare version av planeraren/);
+  assert.match(sv, /stämmer inte med dagens paket, till exempel för att planen gjordes i en tidigare version/);
   assert.match(sv, /Webbplatstyp: Företagswebbplats/);
   assert.match(sv, /Omfattning: Upp till 5 sidor/);
-  assert.match(sv, /Paket valt i planeraren \(tidigare erbjudande\): Webbpaket/);
-  assert.match(sv, /Historisk uppskattning från planeraren, inte bindande:\n16 900 kr/);
+  assert.match(sv, /Paket valt i planeraren \(stämmer inte med dagens paket\): Webbpaket/);
+  assert.match(sv, /Uppskattning från planeraren, inte bindande:\n16 900 kr/);
   assert.doesNotMatch(sv, /Valt paket:|Uppskattad projektkostnad|11 900/);
   assert.match(sv, /Delbar sammanfattning:\nhttps:\/\/planner\.birdbrain\.it\/s\/K7f2Qa/);
 
   const en = buildPlannerContactPrefill(`?${new URLSearchParams(legacy.en)}`);
-  assert.match(en, /earlier version of the Planner/);
+  assert.match(en, /does not match today's packages, for example because it was made in an earlier version/);
   assert.match(en, /Scope: Up to 5 pages/);
-  assert.match(en, /Package chosen in the Planner \(earlier offer\): Website Package/);
-  assert.match(en, /Historical Planner estimate, not binding:\n16 900 kr/);
+  assert.match(en, /Package chosen in the Planner \(does not match today's packages\): Website Package/);
+  assert.match(en, /Planner estimate, not binding:\n16 900 kr/);
   assert.doesNotMatch(en, /Selected package:|Estimated project cost|11 900/);
 });
 
-test("handoffs are classified as historical only when they do not match today's packages", () => {
-  const status = (params) => plannerHandoffStatus(`?${new URLSearchParams(params)}`, WEBSITE_PACKAGES);
-  assert.equal(status(legacy.sv), "historical");
-  assert.equal(status(legacy.en), "historical");
-  // Legacy scope alone, without a package.
-  assert.equal(status({ planner: shortPlannerUrl, scope: "Up to 5 pages", estimate: "SEK 20,000" }), "historical");
-  // A scope larger than the package allows.
-  assert.equal(status({ planner: shortPlannerUrl, scope: "3–5 sidor", paket: "webbpaket" }), "historical");
-  // The old basic package price, even with a scope the new package covers.
-  assert.equal(status({ planner: shortPlannerUrl, scope: "En sida", paket: "webbpaket", estimate: "16 900 kr (exkl. moms)" }), "historical");
+test("the legacy scope label does not decide: a saved plan reopened in today's Planner is current", () => {
+  // Phase 4E review: "Up to 5 pages" reopened and Plus selected at today's price.
+  const plus = { planner: shortPlannerUrl, lang: "en", scope: "Up to 5 pages", paket: "webbpaket-plus", estimate: "Fixed package price 21 900 kr (excl. VAT)" };
+  assert.equal(status(plus), "current");
+  const message = buildPlannerContactPrefill(`?${new URLSearchParams(plus)}`);
+  assert.match(message, /Scope: Up to 5 pages/);
+  assert.match(message, /Selected package: Website Package Plus/);
+  assert.match(message, /Estimated project cost:\nFixed package price 21 900 kr/);
+  assert.doesNotMatch(message, /does not match|earlier version/);
+  // The current Planner also offers the basic package for a legacy plan, asking to confirm the page count.
+  assert.equal(status({ planner: shortPlannerUrl, scope: "Upp till 5 sidor", paket: "webbpaket", estimate: "Fast paketpris 14 875 kr + tillval som offereras separat (inkl. moms)" }), "current");
+  assert.equal(status({ planner: shortPlannerUrl, scope: "Upp till 5 sidor", paket: "webbpaket-plus", estimate: "Fast paketpris 27 375 kr (inkl. moms)" }), "current");
+});
+
+test("a package choice is confirmed only by today's price for that package, and nothing else", () => {
+  // Phase 4E review: an estimate that includes the old price as well as today's.
+  const mixed = { planner: shortPlannerUrl, lang: "en", scope: "One page", paket: "webbpaket", estimate: "14 875 kr – 16 900 kr (incl. VAT)" };
+  assert.equal(status(mixed), "unverified");
+  assert.match(buildPlannerContactPrefill(`?${new URLSearchParams(mixed)}`), /Planner estimate, not binding:\n14 875 kr – 16 900 kr/);
+  // Phase 4E review: no estimate at all, or one that is rejected, cannot confirm the package.
+  assert.equal(status({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket" }), "unverified");
+  assert.equal(status({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket", estimate: "" }), "unverified");
+  assert.equal(status({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket", estimate: "x".repeat(181) }), "unverified");
+  assert.equal(status({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket", estimate: "Fixed package price (excl. VAT)" }), "unverified");
+  // The other package's price is not this package's price.
+  assert.equal(status({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket", estimate: "21 900 kr (exkl. moms)" }), "unverified");
+  assert.equal(status({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket", estimate: "11 900 kr – 21 900 kr (exkl. moms)" }), "unverified");
+  // The old basic package price with a scope the new package covers.
+  assert.equal(status({ planner: shortPlannerUrl, scope: "En sida", paket: "webbpaket", estimate: "16 900 kr (exkl. moms)" }), "unverified");
+  // A scope larger than the package allows, even at today's price.
+  assert.equal(status({ planner: shortPlannerUrl, scope: "3–5 sidor", paket: "webbpaket", estimate: "11 900 kr (exkl. moms)" }), "unverified");
+  assert.equal(status({ planner: shortPlannerUrl, scope: "11–20 pages", paket: "webbpaket-plus", estimate: "21 900 kr (excl. VAT)" }), "unverified");
   // Today's prices, excluding or including VAT, with any digit grouping.
   assert.equal(status({ planner: shortPlannerUrl, scope: "Två sidor", paket: "webbpaket", estimate: "Fast paketpris 11 900 kr (exkl. moms)" }), "current");
   assert.equal(status({ planner: shortPlannerUrl, scope: "Two pages", paket: "webbpaket", estimate: "Fixed package price 14,875 kr (incl. VAT)" }), "current");
   assert.equal(status({ planner: shortPlannerUrl, scope: "6–10 pages", paket: "webbpaket-plus", estimate: "Fixed package price 21\u00a0900 kr + additions quoted separately (excl. VAT)" }), "current");
-  // A custom estimate without a package cannot be compared and is left as it is.
+  assert.equal(status({ planner: shortPlannerUrl, scope: "6–10 pages", paket: "webbpaket-plus", estimate: "Fixed package price 27\u202f375 kr (incl. VAT)" }), "current");
+});
+
+test("handoffs without a package make no package claim", () => {
   assert.equal(status({ planner: shortPlannerUrl, scope: "11–20 sidor", estimate: "35 000 kr – 40 000 kr (exkl. moms)" }), "current");
+  assert.equal(status({ planner: shortPlannerUrl, scope: "Up to 5 pages", estimate: "SEK 20,000" }), "current");
+  // Unknown package ids are dropped from the message and never sent.
+  assert.equal(status({ planner: shortPlannerUrl, paket: "enterprise", estimate: "1 kr" }), "current");
   // No Planner context at all, such as a package link from the website itself.
   assert.equal(status({ paket: "webbpaket" }), "none");
+  assert.equal(status({ paket: "webbpaket", lang: "en" }), "none");
   assert.equal(status({}), "none");
 });
 
@@ -148,9 +178,9 @@ test("a current Planner handoff keeps its existing wording", () => {
   const message = buildPlannerContactPrefill(`?${new URLSearchParams(params)}`);
   assert.match(message, /Selected package: Website Package/);
   assert.match(message, /Estimated project cost:\nFixed package price 14 875 kr/);
-  assert.doesNotMatch(message, /earlier version|historical/i);
+  assert.doesNotMatch(message, /earlier version|does not match|not binding/i);
 });
 
-test("a legacy handoff never overwrites text the visitor already wrote", () => {
+test("an unverified handoff never overwrites text the visitor already wrote", () => {
   assert.equal(buildPlannerContactPrefill(`?${new URLSearchParams(legacy.sv)}`, "Mitt eget meddelande"), "Mitt eget meddelande");
 });

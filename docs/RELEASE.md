@@ -14,7 +14,7 @@ code alone.
 | Publishing legal details | Code: `publishableLegalValue` | A company detail is shown only with a valid confirmation date; draft values never reach a page | Whether the value is correct |
 | Who may publish or roll back | Hosting account | Production deploy, promote and rollback rights | Nothing in this repository |
 | Which artifact is approved | Operator | Matching the deployed artifact to the reviewed commit and a gate-passing build | Nothing in this repository |
-| Contact form abuse | Hosting firewall (rate limit rule) | Requests per sender before they reach the application | The application has no rate limit of its own |
+| Contact form abuse | Hosting firewall (rate limit rule, set to 429) | Requests per IP address and region before they reach the application | Log mode (it lets requests through); many addresses; the application has no rate limit of its own |
 | Email delivery | Email provider and mailbox | Whether a message actually arrives | The readiness check (`GET /api/contact`) |
 
 A deliberate administrator bypass (changing environment variables, editing
@@ -53,13 +53,36 @@ rights and by the review steps below.
 ### 5. Contact abuse protection (release prerequisite)
 
 The contact route validates input and caps request size, but it has no rate
-or concurrency limit. A hosting-side rate limit must be in effect before
-production. It costs nothing on the current plan.
+or concurrency limit. A hosting-side rate limit must be **enforcing** when the
+release is published. A rule in Log mode only records requests and lets them
+through, so it does not count.
 
 Rule: requests where the path equals `/api/contact` and the method is `POST`;
-fixed window of 10 minutes; limit 5 per IP address; action first **Log**, later
-**Too Many Requests (429)**. Do not use Deny or Challenge: the form sends a
-fetch request and cannot solve a challenge.
+fixed window of 10 minutes; limit 5 per IP address; action **Too Many Requests
+(429)** at publication. Do not use Deny or Challenge: the form sends a fetch
+request and cannot solve a challenge.
+
+Limits of the rule: counters are kept per hosting region, so the limit is
+approximate rather than exact; it keys on IP address, so a shared office
+connection shares one allowance; and it does nothing against many addresses.
+Watch the provider's dashboard after launch.
+
+Cost: rate limiting can carry usage-based charges depending on the plan and
+volume. Confirm the cost for this account in the hosting dashboard and pricing
+page before creating the rule, and get approval first if it is not free. Do
+not assume it is free.
+
+Sequence, all before the release is published:
+
+1. Create the rule in **Log** mode. The live site's existing form and previews
+   then provide real traffic to observe. Leave it for about a week, or skip
+   this step and start at step 2 if waiting is not acceptable.
+2. Check the rule's traffic view: no real visitor should have reached the
+   limit (one person rarely sends more than two messages).
+3. Switch the action to **Too Many Requests (429)** and publish the rule.
+4. Verify enforcement as below.
+5. Only then publish the release. At publication, record that the rule is
+   active and set to 429.
 
 Verification, only in an approved test environment, never against the
 production mailbox:
@@ -67,17 +90,14 @@ production mailbox:
 1. Deploy a preview whose `RESEND_API_KEY` is unset or a provider test key, so
    no real email can be sent. Confirm `GET /api/contact` returns 503 (unset)
    or that the key in use is a test key.
-2. With the rule in Log mode, send six well-formed POST requests from one
-   address within ten minutes. The firewall log shows the sixth as over the
-   limit.
-3. Switch the rule to 429 and repeat. The sixth request gets 429 and never
-   reaches the application (no new entry in the function logs).
-4. In a browser, submit the form until it is limited. The page shows the
+2. With the rule set to 429, send six well-formed POST requests from one
+   address within ten minutes. The sixth gets 429 and never reaches the
+   application (no new entry in the function logs), and the firewall log
+   shows it as limited.
+3. In a browser, submit the form until it is limited. The page shows the
    email fallback, keeps the text and offers to copy it. Keyboard focus and
    screen reader announcements still work.
-5. Record the rule's settings, the date and the test results. Then publish the
-   rule for production in Log mode, check after a week that no real visitor
-   hit the limit, and switch to 429.
+4. Record the rule's settings, its cost, the date and the test results.
 
 Also before production: watch the email provider's dashboard for failures and
 unusual volume, and confirm the hosting function time limit.
@@ -95,7 +115,7 @@ event and actual receipt.
 - [ ] The Planner's release is coordinated, but run and approved in its own campaign.
 - [ ] **The Planner's share-link migration is unsafe and must not run** until the Planner campaign has repaired it and verified it independently. It cannot prove which records it changed, and its rollback can select records it did not change. Until then the confirmation `plannerShareLinkExpiry` stays open.
 - [ ] Order: the retention-only Planner (current offer, 90-day expiry on new links) may go first; this website follows; the Planner with the new package prices follows the website, not before.
-- [ ] Plans made in the earlier Planner still reach the contact form. The form keeps them unchanged, labels them historical and not binding, shows today's packages separately and does not submit them as a current package choice. Smoke-test one old and one new Planner link in both languages after publishing.
+- [ ] Plans from the earlier Planner still reach the contact form. A Planner package choice counts as current only when its estimate names today's price for that package and nothing else, and the scope fits the package. Otherwise the form keeps the plan unchanged, says it does not match today's packages and that the estimate is not binding, shows today's packages separately, and does not submit a package choice. Smoke-test after publishing, in both languages: an old Planner link, a new one, and a saved "Up to 5 pages" plan reopened in the new Planner.
 
 ## Rolling back
 

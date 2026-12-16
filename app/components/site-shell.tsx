@@ -845,7 +845,7 @@ export function ContactForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [selectedPackageId, setSelectedPackageId] = useState<WebsitePackageId | null>(null);
-  const [historicalPlan, setHistoricalPlan] = useState(false);
+  const [unverifiedPlan, setUnverifiedPlan] = useState(false);
 
   const [submitState, setSubmitState] = useState<
     "idle" | "sending" | "success" | "error"
@@ -886,12 +886,12 @@ export function ContactForm() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const selectedPackage = getWebsitePackage(params.get("paket"));
-    // A plan from the earlier Planner keeps its details in the message, but
-    // never becomes a selection of a package on sale now.
-    const historical = plannerHandoffStatus(window.location.search, WEBSITE_PACKAGES) === "historical";
+    // A Planner package choice that cannot be confirmed against today's
+    // packages stays in the message, but never becomes a package selection.
+    const unverified = plannerHandoffStatus(window.location.search, WEBSITE_PACKAGES) === "unverified";
     queueMicrotask(() => {
-      setSelectedPackageId(historical ? null : selectedPackage?.id ?? null);
-      setHistoricalPlan(historical);
+      setSelectedPackageId(unverified ? null : selectedPackage?.id ?? null);
+      setUnverifiedPlan(unverified);
     });
 
     const requestedLanguage = params.get("lang");
@@ -966,12 +966,12 @@ export function ContactForm() {
       onInput={clearInvalid}
       aria-busy={submitState === "sending"}
     >
-      {historicalPlan && (
-        <div className="contact-package-context contact-historical-plan" role="status">
+      {unverifiedPlan && (
+        <div className="contact-package-context contact-unverified-plan" role="status">
           <p>
             {sv
-              ? "Din plan gjordes i en tidigare version av planeraren. Den följer med oförändrad i meddelandet, och dess uppskattning är historisk och inte bindande."
-              : "Your plan was made in an earlier version of the Planner. It is included unchanged in the message, and its estimate is historical and not binding."}
+              ? "Paketvalet i din plan stämmer inte med dagens paket, till exempel för att planen gjordes i en tidigare version av planeraren. Planen följer med oförändrad i meddelandet, och dess uppskattning är inte bindande."
+              : "The package choice in your plan does not match today's packages, for example because the plan was made in an earlier version of the Planner. The plan is included unchanged in the message, and its estimate is not binding."}
           </p>
           <p>{sv ? "Paketen i dag, exklusive moms:" : "Packages today, excluding VAT:"}</p>
           <ul>

@@ -3371,16 +3371,16 @@ html[data-theme="light"] .contact-form .form-note.form-note-error {
   color: var(--muted);
 }
 
-.contact-historical-plan {
+.contact-unverified-plan {
   display: grid;
   gap: 8px;
 }
 
-.contact-historical-plan :is(p, ul) {
+.contact-unverified-plan :is(p, ul) {
   margin: 0;
 }
 
-.contact-historical-plan ul {
+.contact-unverified-plan ul {
   padding-left: 1.2em;
 }
 
