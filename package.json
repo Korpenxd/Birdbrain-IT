@@ -15,7 +15,7 @@
     "check:legal": "node scripts/check-legal.mjs",
     "typecheck": "next typegen && tsc --noEmit --incremental false",
     "test:unit": "node --test tests/*.test.mjs",
-    "test:browser": "node tests/browser/site.mjs chromium firefox webkit",
+    "test:browser": "node tests/browser/site.mjs chromium firefox webkit && node tests/browser/mobile-menu.mjs chromium && node tests/browser/mobile-menu.mjs firefox && node tests/browser/mobile-menu.mjs webkit",
     "verify:legal-gate": "node scripts/verify-legal-gate.mjs",
     "build:release": "cross-env LEGAL_RELEASE=production next build",
     "lint": "bash scripts/sites-env.sh -- eslint . --ignore-pattern dist --ignore-pattern .next"

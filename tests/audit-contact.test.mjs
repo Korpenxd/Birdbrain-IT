@@ -6,7 +6,10 @@ import {
   parseAuditContactContext,
   validateAuditSite,
 } from "../app/lib/audit-contact.ts";
-import { buildPlannerContactPrefill } from "../app/lib/planner-contact.ts";
+import { WEBSITE_PACKAGES } from "../app/lib/packages.ts";
+import { buildPlannerContactPrefill as buildPlannerPrefill } from "../app/lib/planner-contact.ts";
+
+const buildPlannerContactPrefill = (value) => buildPlannerPrefill(value, WEBSITE_PACKAGES);
 
 function search(values) {
   const params = new URLSearchParams();

@@ -23,9 +23,11 @@ BASE_URL=http://localhost:3000 npm run test:browser
 results never depend on an old `.next/types` folder.
 
 The browser suite needs Playwright's browsers (`npx playwright-core install`).
-It checks both languages and themes, desktop and phone widths, accessibility
-(axe, WCAG 2.1 AA), keyboard focus, reduced motion, the contact form against a
-mocked API, and security headers. Run it against a production build: the dev
+It checks both languages and themes, desktop and phone widths, the document
+language, accessibility (axe, WCAG 2.1 AA), keyboard focus, reduced motion,
+the contact form against a mocked API, old and new Planner handoffs, the value
+calculator, and security headers, and then runs the mobile menu suite in all
+three engines. Run it against a production build: the dev
 server shows placeholders on purpose and has no CSP, so it fails there.
 
 CI uses no secrets and needs no other repository. The cross-check with the
@@ -37,7 +39,13 @@ is run locally before releasing either project.
 `app/lib/company.ts` lists the legal details and confirmations that must be
 complete before a production release. `next.config.ts` and `vite.config.ts`
 refuse a production build while any are open. `npm run check:legal` lists them.
+The six required confirmations are fixed in `REQUIRED_CONFIRMATION_IDS`, so
+removing or renaming one blocks the release instead of skipping it.
 Never fill in a value or a `confirmedOn` date that has not been confirmed.
+
+The gate only runs when a production build runs. Promotions of existing
+deployments, rollbacks and uploaded output do not run it again. Follow
+`docs/RELEASE.md` for every production publication and rollback.
 
 ## Dependency updates
 
@@ -68,7 +76,9 @@ comment. Dependabot updates both.
 settings are present and valid, otherwise `{"ok":false}` (503). It is meant
 for an uptime monitor. It checks configuration readiness only: it does not
 send email, call the email provider or prove delivery, and it never says
-which setting is wrong. Responses are never cached.
+which setting is wrong. Responses are never cached. It is not abuse
+protection either: the rate limit is a hosting firewall rule, a release
+prerequisite described in `docs/RELEASE.md`.
 
 ## Database
 

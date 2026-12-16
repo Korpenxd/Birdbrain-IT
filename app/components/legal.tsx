@@ -1,10 +1,14 @@
-import { LEGAL_ENTITY, SHOW_LEGAL_PLACEHOLDERS, type LegalField, type LegalFieldId } from "../lib/company";
+import { LEGAL_ENTITY, publishableLegalValue, SHOW_LEGAL_PLACEHOLDERS, type LegalField, type LegalFieldId } from "../lib/company";
 
 type Lang = "sv" | "en";
 
-/** A confirmed legal detail, a marked placeholder in development, or nothing in production. */
+/**
+ * A confirmed legal detail, a marked placeholder in development, or nothing in
+ * production. A value without a valid confirmation date counts as unconfirmed.
+ */
 export function LegalValue({ field, lang }: { field: LegalField; lang: Lang }) {
-  if (field.value) return <>{field.value}</>;
+  const value = publishableLegalValue(field);
+  if (value) return <>{value}</>;
   if (!SHOW_LEGAL_PLACEHOLDERS) return null;
   return (
     <span className="legal-placeholder" data-dev-placeholder="">
@@ -15,7 +19,7 @@ export function LegalValue({ field, lang }: { field: LegalField; lang: Lang }) {
 }
 
 export function hasLegalValue(field: LegalField) {
-  return Boolean(field.value) || SHOW_LEGAL_PLACEHOLDERS;
+  return Boolean(publishableLegalValue(field)) || SHOW_LEGAL_PLACEHOLDERS;
 }
 
 /** Registered company details, in the order a reader looks for them. Empty items are left out. */

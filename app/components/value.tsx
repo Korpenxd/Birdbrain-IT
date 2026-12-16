@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useId, useState } from "react";
 
 import { WEBSITE_PACKAGES } from "../lib/packages";
-import { calculateValue, EXAMPLE_ASSUMPTIONS, type ValueAssumptions } from "../lib/value-model";
+import { calculateValue, EXAMPLE_ASSUMPTIONS, paybackOutcome, type ValueAssumptions } from "../lib/value-model";
 import { Arrow, useLanguage } from "./site-shell";
 
 function useFormat() {
@@ -88,6 +88,7 @@ export function ValueCalculator() {
   const id = useId();
   const [values, setValues] = useState<ValueAssumptions>({ ...EXAMPLE_ASSUMPTIONS, websiteShare: 50 });
   const result = calculateValue(values);
+  const outcome = paybackOutcome(result);
   const update = (key: keyof ValueAssumptions, raw: string) => {
     const parsed = Number.parseFloat(raw.replace(",", "."));
     setValues((current) => ({ ...current, [key]: Number.isFinite(parsed) ? parsed : 0 }));
@@ -141,13 +142,30 @@ export function ValueCalculator() {
             <div><dt>{sv ? "Intäkt från dem per månad" : "Revenue from them per month"}</dt><dd>{money(result.revenue)}</dd></div>
             <div><dt>{sv ? "Kvar efter rörliga kostnader" : "Left after variable costs"}</dt><dd>{money(result.contribution)}</dd></div>
           </dl>
-          <p className="value-cover">
-            {result.customersToCover === null
-              ? (sv ? "Med de här antagandena kan engångskostnaden inte täckas." : "With these assumptions the one-time cost cannot be covered.")
-              : sv
-                ? <>Det behövs <strong>{number(result.customersToCover)} kunder</strong> tack vare webbplatsen för att täcka engångskostnaden{result.monthsToCover === null ? "." : <>, ungefär <strong>{number(result.monthsToCover, 1)} månader</strong> med de här antagandena.</>}</>
-                : <>It takes <strong>{number(result.customersToCover)} customers</strong> because of the website to cover the one-time cost{result.monthsToCover === null ? "." : <>, about <strong>{number(result.monthsToCover, 1)} months</strong> with these assumptions.</>}</>}
-          </p>
+          {outcome === "no-margin" ? (
+            <p className="value-cover">
+              {sv
+                ? "Med de här antagandena blir inget kvar per kund efter rörliga kostnader, så engångskostnaden täcks inte oavsett antal kunder."
+                : "With these assumptions nothing is left per customer after variable costs, so the one-time cost is not covered by any number of customers."}
+            </p>
+          ) : (
+            <>
+              <p className="value-cover">
+                {sv
+                  ? <>Brytpunkt: <strong>{number(result.customersToCover ?? 0)} kunder</strong> tack vare webbplatsen täcker engångskostnaden, eftersom varje kund lämnar {money(result.contributionPerCustomer)}.</>
+                  : <>Break-even point: <strong>{number(result.customersToCover ?? 0)} customers</strong> because of the website cover the one-time cost, as each leaves {money(result.contributionPerCustomer)}.</>}
+              </p>
+              <p className="value-cover">
+                {outcome === "projected"
+                  ? (sv
+                    ? <>Med de här antagandena tar det ungefär <strong>{number(result.monthsToCover ?? 0, 1)} månader</strong> att nå dit.</>
+                    : <>With these assumptions it takes about <strong>{number(result.monthsToCover ?? 0, 1)} months</strong> to get there.</>)
+                  : (sv
+                    ? "Med de här antagandena ger webbplatsen inga kunder, så engångskostnaden täcks inte."
+                    : "With these assumptions the website brings no customers, so the one-time cost is not recovered.")}
+              </p>
+            </>
+          )}
           <p className="value-small">
             {sv
               ? "Löpande kostnader för domän, drift och eventuellt underhåll kommer till och ingår inte här."

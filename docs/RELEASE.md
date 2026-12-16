@@ -1,0 +1,106 @@
+# Production release checklist
+
+Work through this list for every production publication and every production
+rollback. Each item needs a named person and the evidence written down
+(date, commit, deployment ID or screenshot). Nothing here is done by running
+code alone.
+
+## What the code enforces, and what it does not
+
+| Safeguard | Enforced by | Covers | Does not cover |
+| --- | --- | --- | --- |
+| Legal release gate | Code: `assertLegalReleaseReady` in `next.config.ts` and `vite.config.ts` | Every build that carries a production marker (`VERCEL_ENV`, `VERCEL_TARGET_ENV`, `NEXT_PUBLIC_VERCEL_ENV` or `LEGAL_RELEASE` = `production`), and every build on Vercel (`VERCEL=1`) that is not positively a preview or development build | Output that is not rebuilt: promoting an existing production deployment, Instant Rollback, uploading output built elsewhere, copying `dist/` or `.next/` to other hosting |
+| Required confirmations | Code: `REQUIRED_CONFIRMATION_IDS` in `app/lib/company.ts` | A deleted, renamed, empty, malformed, unrecognised or undated confirmation blocks the gate | Whether the dated fact is true. Only the owner can attest it |
+| Publishing legal details | Code: `publishableLegalValue` | A company detail is shown only with a valid confirmation date; draft values never reach a page | Whether the value is correct |
+| Who may publish or roll back | Hosting account | Production deploy, promote and rollback rights | Nothing in this repository |
+| Which artifact is approved | Operator | Matching the deployed artifact to the reviewed commit and a gate-passing build | Nothing in this repository |
+| Contact form abuse | Hosting firewall (rate limit rule) | Requests per sender before they reach the application | The application has no rate limit of its own |
+| Email delivery | Email provider and mailbox | Whether a message actually arrives | The readiness check (`GET /api/contact`) |
+
+A deliberate administrator bypass (changing environment variables, editing
+`app/lib/company.ts` with invented dates, uploading unchecked output) cannot be
+prevented by the application. It is prevented by limiting who has those
+rights and by the review steps below.
+
+## Before publishing
+
+### 1. Approved commit
+
+- [ ] The exact commit SHA to publish is recorded and has passed independent review.
+- [ ] CI is green for that SHA on GitHub (typecheck, lint, unit tests, both builds, gate refusal, browser suite including the mobile menu).
+- [ ] The commit is the head of the branch being deployed; no later commits are included.
+
+### 2. Legal verification
+
+- [ ] `npm run check:legal` at that SHA prints "Legal configuration is complete." and exits 0.
+- [ ] Every value and `confirmedOn` date in `app/lib/company.ts` was entered by the owner from a real source (registration certificate, admin console, signed agreement). No value was guessed or copied from an example.
+- [ ] The operational routines the privacy policy describes exist and are in use: deleting unsuccessful enquiries and outreach after six months, at most one outreach follow-up, honouring opt-outs, no tracking in email, and how legacy Planner links are treated (see section 6). These are not all covered by the gate.
+- [ ] The hosting plan permits commercial use and is covered by a data processing agreement.
+
+### 3. Artifact provenance
+
+- [ ] The production deployment was built by the hosting provider from the approved SHA with production variables, so the gate ran during that build. The build log shows the gate did not refuse.
+- [ ] The deployment's commit SHA in the hosting dashboard matches the approved SHA.
+- [ ] Not used for a first or changed release: `vercel deploy --prebuilt`, uploading `dist/` or `.next/`, or any host other than the approved one. If one is ever needed, build it with `LEGAL_RELEASE=production` from the approved SHA and keep the build log.
+- [ ] The deployment ID, SHA, date and approver are written down.
+
+### 4. Deployment permissions
+
+- [ ] Only named people can deploy to production, promote, and roll back. Others have at most preview access.
+- [ ] Production environment variables (`CONTACT_TO`, `CONTACT_FROM`, `RESEND_API_KEY`) are scoped to production and readable only by those people.
+- [ ] Branch protection on the default branch requires CI to pass before merging.
+
+### 5. Contact abuse protection (release prerequisite)
+
+The contact route validates input and caps request size, but it has no rate
+or concurrency limit. A hosting-side rate limit must be in effect before
+production. It costs nothing on the current plan.
+
+Rule: requests where the path equals `/api/contact` and the method is `POST`;
+fixed window of 10 minutes; limit 5 per IP address; action first **Log**, later
+**Too Many Requests (429)**. Do not use Deny or Challenge: the form sends a
+fetch request and cannot solve a challenge.
+
+Verification, only in an approved test environment, never against the
+production mailbox:
+
+1. Deploy a preview whose `RESEND_API_KEY` is unset or a provider test key, so
+   no real email can be sent. Confirm `GET /api/contact` returns 503 (unset)
+   or that the key in use is a test key.
+2. With the rule in Log mode, send six well-formed POST requests from one
+   address within ten minutes. The firewall log shows the sixth as over the
+   limit.
+3. Switch the rule to 429 and repeat. The sixth request gets 429 and never
+   reaches the application (no new entry in the function logs).
+4. In a browser, submit the form until it is limited. The page shows the
+   email fallback, keeps the text and offers to copy it. Keyboard focus and
+   screen reader announcements still work.
+5. Record the rule's settings, the date and the test results. Then publish the
+   rule for production in Log mode, check after a week that no real visitor
+   hit the limit, and switch to 429.
+
+Also before production: watch the email provider's dashboard for failures and
+unusual volume, and confirm the hosting function time limit.
+
+Readiness is not protection and not delivery. `GET /api/contact` returning
+`{"ok":true}` means the settings are present and well formed. It says nothing
+about rate limiting, and nothing about whether email is accepted or delivered.
+A successful form response means the provider accepted the message, not that
+it arrived. Delivery is verified separately: after approval, one controlled
+test message to the real mailbox, checking provider acceptance, the delivery
+event and actual receipt.
+
+### 6. The Website Planner
+
+- [ ] The Planner's release is coordinated, but run and approved in its own campaign.
+- [ ] **The Planner's share-link migration is unsafe and must not run** until the Planner campaign has repaired it and verified it independently. It cannot prove which records it changed, and its rollback can select records it did not change. Until then the confirmation `plannerShareLinkExpiry` stays open.
+- [ ] Order: the retention-only Planner (current offer, 90-day expiry on new links) may go first; this website follows; the Planner with the new package prices follows the website, not before.
+- [ ] Plans made in the earlier Planner still reach the contact form. The form keeps them unchanged, labels them historical and not binding, shows today's packages separately and does not submit them as a current package choice. Smoke-test one old and one new Planner link in both languages after publishing.
+
+## Rolling back
+
+- [ ] A rollback target is a deployment that itself passed the gate. Rolling back to a deployment from before the gate existed brings back pages without a privacy policy and with the earlier offer: treat that as a new release decision, not a routine rollback.
+- [ ] Rollback reuses an existing artifact and runs no new legal check. Confirm the target's SHA and that its legal details are still true.
+- [ ] Website and Planner are rolled back together when their commercial terms differ, and a rollback never shortens or extends link retention beyond what the privacy policy promises.
+- [ ] Rehearse the paired rollback on previews before the first production release.
+- [ ] Record who rolled back, when, from which deployment to which, and why.

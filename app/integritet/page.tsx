@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { CompanyDetails, hasLegalValue, LegalValue } from "../components/legal";
 import { useLanguage } from "../components/site-shell";
-import { BRAND, LEGAL_ENTITY, OPERATIONAL_DEFAULTS, PRIVACY_POLICY_EFFECTIVE, SHOW_LEGAL_PLACEHOLDERS } from "../lib/company";
+import { BRAND, LEGAL_ENTITY, OPERATIONAL_DEFAULTS, PRIVACY_POLICY_EFFECTIVE } from "../lib/company";
 
 type Lang = "sv" | "en";
 type Section = { id: string; title: Record<Lang, string>; body: (lang: Lang) => ReactNode };
@@ -211,7 +211,7 @@ export default function PrivacyPage() {
               ? "Så hanterar jag personuppgifter när du kontaktar mig, när vi arbetar tillsammans och när jag kontaktar företag."
               : "How I handle personal data when you contact me, when we work together and when I contact businesses."}
           </p>
-          {(PRIVACY_POLICY_EFFECTIVE.value || SHOW_LEGAL_PLACEHOLDERS) && (
+          {hasLegalValue(PRIVACY_POLICY_EFFECTIVE) && (
             <p className="legal-effective">{PRIVACY_POLICY_EFFECTIVE.label[lang]}: <LegalValue field={PRIVACY_POLICY_EFFECTIVE} lang={lang} /></p>
           )}
         </div>

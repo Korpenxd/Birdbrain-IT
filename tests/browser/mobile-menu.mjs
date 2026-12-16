@@ -1,10 +1,11 @@
 /*
  * Keyboard and focus regression checks for the mobile menu, in a real browser.
  *
- * Not part of `npm test`, because the project has no browser dependency. To run:
- *   1. Serve a build:  npm run build && npm start
- *   2. PLAYWRIGHT_MODULE=/path/to/playwright-core/index.mjs BASE_URL=http://localhost:3000 \
- *      node tests/browser/mobile-menu.mjs [chromium|firefox|webkit]
+ * Runs in `npm run test:browser` (and CI) for all three engines. To run alone:
+ *   1. Serve a production build:  npx next build && npx next start -p 3000
+ *   2. BASE_URL=http://localhost:3000 node tests/browser/mobile-menu.mjs [chromium|firefox|webkit]
+ * Optional: BROWSER_PATH or BROWSER_PATH_<ENGINE> points at a browser binary;
+ * PLAYWRIGHT_MODULE points at another playwright-core build.
  */
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
@@ -14,7 +15,10 @@ const playwright = await import(modulePath ? pathToFileURL(modulePath).href : "p
 const baseUrl = process.env.BASE_URL ?? "http://localhost:3000";
 const engine = process.argv[2] ?? "chromium";
 const browser = await playwright[engine].launch(
-  process.env.BROWSER_PATH ? { executablePath: process.env.BROWSER_PATH } : {},
+  (() => {
+    const executablePath = process.env.BROWSER_PATH ?? process.env[`BROWSER_PATH_${engine.toUpperCase()}`];
+    return executablePath ? { executablePath } : {};
+  })(),
 );
 
 const forward = "Tab";

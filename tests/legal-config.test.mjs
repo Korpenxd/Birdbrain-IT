@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  confirmationBlockers,
   isConfirmationDate,
   isSwedishOrganisationNumber,
   LEGAL_ENTITY,
   legalReleaseBlockers,
   PRIVACY_POLICY_EFFECTIVE,
+  publishableLegalValue,
   RELEASE_CONFIRMATIONS,
+  REQUIRED_CONFIRMATION_IDS,
 } from "../app/lib/company.ts";
 
 // Synthetic values with a valid check digit. Not a real company.
@@ -85,4 +88,62 @@ test("organisation number check digit", () => {
   assert.equal(isSwedishOrganisationNumber("556999-0004"), true);
   assert.equal(isSwedishOrganisationNumber("556999-0003"), false);
   assert.equal(isSwedishOrganisationNumber("556999-000"), false);
+});
+
+test("the required confirmations are fixed in code and match the shipped configuration", () => {
+  assert.equal(REQUIRED_CONFIRMATION_IDS.length, 6);
+  assert.equal(new Set(REQUIRED_CONFIRMATION_IDS).size, REQUIRED_CONFIRMATION_IDS.length, "no duplicate identifiers");
+  assert.deepEqual(Object.keys(RELEASE_CONFIRMATIONS).sort(), [...REQUIRED_CONFIRMATION_IDS].sort());
+});
+
+test("omitting every confirmation blocks the release", () => {
+  const blockers = legalReleaseBlockers({ ...config(), confirmations: {} });
+  assert.equal(blockers.length, REQUIRED_CONFIRMATION_IDS.length);
+  for (const id of REQUIRED_CONFIRMATION_IDS) assert.ok(blockers.some((item) => item.includes(`"${id}" is missing`)), id);
+});
+
+test("omitting some confirmations blocks the release for exactly those", () => {
+  const { vercelPlan, auditPageSpeed, ...rest } = config().confirmations;
+  assert.ok(vercelPlan && auditPageSpeed);
+  const blockers = legalReleaseBlockers({ ...config(), confirmations: rest });
+  assert.deepEqual(blockers.sort(), ['Release confirmation "auditPageSpeed" is missing from the configuration', 'Release confirmation "vercelPlan" is missing from the configuration']);
+});
+
+test("malformed, empty and unrecognised confirmations are rejected", () => {
+  const base = config().confirmations;
+  const today = new Date("2027-03-01T12:00:00Z");
+  for (const bad of [null, undefined, [], "done", 1]) {
+    assert.match(confirmationBlockers(bad, today)[0], /missing or malformed/, String(bad));
+  }
+  assert.match(confirmationBlockers({ ...base, vercelPlan: null }, today)[0], /"vercelPlan" is malformed/);
+  assert.match(confirmationBlockers({ ...base, vercelPlan: "2027-02-15" }, today)[0], /"vercelPlan" is malformed/);
+  assert.match(confirmationBlockers({ ...base, vercelPlan: {} }, today)[0], /"vercelPlan" has no description/);
+  assert.match(confirmationBlockers({ ...base, vercelPlan: { confirmedOn: done, description: "  " } }, today)[0], /no description/);
+  assert.match(confirmationBlockers({ ...base, vercelPlan: { ...base.vercelPlan, confirmedOn: "" } }, today)[0], /Vercel plan/);
+  assert.match(confirmationBlockers({ ...base, vercelPlan: { ...base.vercelPlan, confirmedOn: 20270215 } }, today)[0], /Invalid confirmation date/);
+  assert.match(confirmationBlockers({ ...base, vercelPlan: { ...base.vercelPlan, confirmedOn: "2027-02-30" } }, today)[0], /Invalid confirmation date/);
+  // A renamed or duplicated entry is unrecognised, and the original is still required.
+  const { vercelPlan, ...rest } = base;
+  const renamed = confirmationBlockers({ ...rest, vercelPlanCopy: vercelPlan }, today);
+  assert.equal(renamed.length, 2);
+  assert.ok(renamed.some((item) => /"vercelPlan" is missing/.test(item)));
+  assert.ok(renamed.some((item) => /"vercelPlanCopy" is not recognised/.test(item)));
+  assert.match(confirmationBlockers({ ...base, extra: { confirmedOn: done, description: "x" } }, today)[0], /"extra" is not recognised/);
+});
+
+test("valid synthetic confirmations pass and the shipped confirmations stay open", () => {
+  assert.deepEqual(confirmationBlockers(config().confirmations, new Date("2027-03-01T12:00:00Z")), []);
+  assert.equal(confirmationBlockers(RELEASE_CONFIRMATIONS).length, REQUIRED_CONFIRMATION_IDS.length);
+});
+
+test("a value is published only with a valid confirmation date", () => {
+  const field = LEGAL_ENTITY.legalName;
+  assert.equal(publishableLegalValue({ ...field, value: "Exempelbolaget AB", confirmedOn: null }, today), null);
+  assert.equal(publishableLegalValue({ ...field, value: "Exempelbolaget AB", confirmedOn: "soon" }, today), null);
+  assert.equal(publishableLegalValue({ ...field, value: "Exempelbolaget AB", confirmedOn: "2028-01-01" }, today), null);
+  assert.equal(publishableLegalValue({ ...field, value: "Exempelbolaget AB", confirmedOn: done }, today), "Exempelbolaget AB");
+  // The policy date is itself a date: a planned future date is allowed, a non-date is not.
+  assert.equal(publishableLegalValue({ ...PRIVACY_POLICY_EFFECTIVE, value: "2027-06-01" }, today), "2027-06-01");
+  assert.equal(publishableLegalValue({ ...PRIVACY_POLICY_EFFECTIVE, value: "June" }, today), null);
+  for (const shipped of [...Object.values(LEGAL_ENTITY), PRIVACY_POLICY_EFFECTIVE]) assert.equal(publishableLegalValue(shipped), null);
 });

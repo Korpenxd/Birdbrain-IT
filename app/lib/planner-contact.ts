@@ -17,6 +17,20 @@ const ALLOWED_DIRECTIONS = new Set([
   "Rent & minimalistiskt", "Clean & minimal", "Modigt & modernt", "Bold & modern",
   "Varmt & redaktionellt", "Warm & editorial",
 ]);
+/** Highest page count each scope label covers. */
+const SCOPE_MAX_PAGES: Record<string, number> = {
+  "En sida": 1, "One page": 1, "Två sidor": 2, "Two pages": 2,
+  "3–5 sidor": 5, "3–5 pages": 5, "Upp till 5 sidor": 5, "Up to 5 pages": 5,
+  "6–10 sidor": 10, "6–10 pages": 10, "11–20 sidor": 20, "11–20 pages": 20,
+  "20+ sidor": Number.POSITIVE_INFINITY, "20+ pages": Number.POSITIVE_INFINITY,
+};
+/** Scope labels only the Planner before December 2026 produced. */
+const LEGACY_SCOPES = new Set(["Upp till 5 sidor", "Up to 5 pages"]);
+const VAT_MULTIPLIER = 1.25;
+
+/** What the contact page needs to know about the packages on sale now. */
+export type CurrentPackageTerms = { id: string; maxPages: number; priceExVatValue: number };
+
 const ALLOWED_PACKAGES = {
   webbpaket: { sv: "Webbpaket", en: "Website Package" },
   "webbpaket-plus": { sv: "Webbpaket Plus", en: "Website Package Plus" },
@@ -51,10 +65,48 @@ export function validatePlannerSummaryUrl(value: string | null): string | null {
   }
 }
 
-export function buildPlannerContactPrefill(search: string, currentValue = ""): string {
+/** Whole kronor amounts in an estimate, whatever the digit grouping. */
+function amountsIn(text: string): number[] {
+  return (text.match(/\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+|\d+/g) ?? []).map((part) => Number(part.replace(/\D/g, "")));
+}
+
+/**
+ * Whether a Planner handoff matches the packages on sale now.
+ *
+ * Planner links carry no version, so a plan counts as historical when it has
+ * a scope only the earlier Planner used, a selected package whose page limit
+ * the scope exceeds, or a selected package whose estimate does not contain
+ * today's package price (excluding or including VAT). Historical plans are
+ * kept exactly as submitted and labelled; they are never mapped to the
+ * current offer.
+ */
+export function plannerHandoffStatus(search: string, packages: readonly CurrentPackageTerms[]): "none" | "current" | "historical" {
+  const params = new URLSearchParams(search);
+  if (!hasPlannerContext(params)) return "none";
+  const scope = allowedDisplayValue(params.get("scope"), ALLOWED_SCOPES);
+  const estimate = safeDisplayValue(params.get("estimate"));
+  if (scope && LEGACY_SCOPES.has(scope)) return "historical";
+  const packageId = params.get("paket");
+  const selected = packageId ? packages.find((item) => item.id === packageId) : undefined;
+  if (selected) {
+    if (scope && SCOPE_MAX_PAGES[scope] > selected.maxPages) return "historical";
+    if (estimate) {
+      const prices = [selected.priceExVatValue, Math.round(selected.priceExVatValue * VAT_MULTIPLIER)];
+      if (!amountsIn(estimate).some((amount) => prices.includes(amount))) return "historical";
+    }
+  }
+  return "current";
+}
+
+function hasPlannerContext(params: URLSearchParams) {
+  return params.has("planner") || ["type", "scope", "direction", "estimate", "lang"].some((name) => params.has(name));
+}
+
+export function buildPlannerContactPrefill(search: string, packages: readonly CurrentPackageTerms[], currentValue = ""): string {
   if (currentValue.trim()) return currentValue;
 
   const params = new URLSearchParams(search);
+  const historical = plannerHandoffStatus(search, packages) === "historical";
   const plannerUrl = validatePlannerSummaryUrl(params.get("planner"));
 
   const locale = params.get("lang") === "en" ? "en" : "sv";
@@ -66,18 +118,32 @@ export function buildPlannerContactPrefill(search: string, currentValue = ""): s
   const selectedPackage = packageId && Object.hasOwn(ALLOWED_PACKAGES, packageId)
     ? ALLOWED_PACKAGES[packageId as keyof typeof ALLOWED_PACKAGES]
     : null;
-  const hasPlannerContext = params.has("planner") || ["type", "scope", "direction", "estimate", "lang"].some((name) => params.has(name));
-  if (!hasPlannerContext || (!plannerUrl && !websiteType && !scope && !direction && !estimate && !selectedPackage)) return currentValue;
+  if (!hasPlannerContext(params) || (!plannerUrl && !websiteType && !scope && !direction && !estimate && !selectedPackage)) return currentValue;
 
   const lines = locale === "sv"
     ? ["Hej!", "", "Jag har fyllt i Webbplatsplaneraren och vill gärna diskutera det här projektet.", ""]
     : ["Hello!", "", "I completed the Website Planner and would like to discuss this project.", ""];
+  if (historical) {
+    lines.push(locale === "sv"
+      ? "Planen gjordes i en tidigare version av planeraren. Uppgifterna nedan är oförändrade från planen, och uppskattningen är historisk och inte bindande."
+      : "This plan was made in an earlier version of the Planner. The details below are unchanged from the plan, and the estimate is historical and not binding.", "");
+  }
 
   if (websiteType) lines.push(`${locale === "sv" ? "Webbplatstyp" : "Website type"}: ${websiteType}`);
   if (scope) lines.push(`${locale === "sv" ? "Omfattning" : "Scope"}: ${scope}`);
   if (direction) lines.push(`${locale === "sv" ? "Visuell riktning" : "Design direction"}: ${direction}`);
-  if (selectedPackage) lines.push(`${locale === "sv" ? "Valt paket" : "Selected package"}: ${selectedPackage[locale]}`);
-  if (estimate) lines.push("", `${locale === "sv" ? "Uppskattad projektkostnad" : "Estimated project cost"}:`, estimate);
+  if (selectedPackage) {
+    const label = historical
+      ? (locale === "sv" ? "Paket valt i planeraren (tidigare erbjudande)" : "Package chosen in the Planner (earlier offer)")
+      : (locale === "sv" ? "Valt paket" : "Selected package");
+    lines.push(`${label}: ${selectedPackage[locale]}`);
+  }
+  if (estimate) {
+    const label = historical
+      ? (locale === "sv" ? "Historisk uppskattning från planeraren, inte bindande" : "Historical Planner estimate, not binding")
+      : (locale === "sv" ? "Uppskattad projektkostnad" : "Estimated project cost");
+    lines.push("", `${label}:`, estimate);
+  }
   if (plannerUrl) lines.push("", `${locale === "sv" ? "Delbar sammanfattning" : "Planner summary"}:`, plannerUrl);
   lines.push("", `${locale === "sv" ? "Övrig information" : "Additional information"}:`, "");
   return lines.join("\n");

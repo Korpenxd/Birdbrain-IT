@@ -19,10 +19,10 @@ import {
 } from "react";
 import { getPageRavenNetwork } from "./raven-networks";
 import { buildAuditContactPrefill } from "../lib/audit-contact";
-import { buildPlannerContactPrefill } from "../lib/planner-contact";
+import { buildPlannerContactPrefill, plannerHandoffStatus } from "../lib/planner-contact";
 import { BRAND, LEGAL_ENTITY } from "../lib/company";
 import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
-import { getWebsitePackage, type WebsitePackageId } from "../lib/packages";
+import { getWebsitePackage, WEBSITE_PACKAGES, type WebsitePackageId } from "../lib/packages";
 import { projectPath, type LocalizedText, type Project, type ProjectAccent } from "../lib/projects";
 
 type Language = "sv" | "en";
@@ -651,7 +651,11 @@ export function Raven({
   variant?: RavenVariant;
   hero?: boolean;
   priority?: boolean;
-  /** Load at once, but let the page’s main image go first. */
+  /**
+   * Load at once, but let the page’s main image go first. Uses the browser’s
+   * default priority, not "low": on phones the raven is the largest element in
+   * view, and a low priority held it back by about 380 ms (Phase 4E measurements).
+   */
   afterContent?: boolean;
   asset?: string;
   emoteAsset?: string;
@@ -678,7 +682,7 @@ export function Raven({
         height={usesOriginalRaven ? "1306" : "1254"}
         loading={priority || afterContent ? "eager" : "lazy"}
         decoding="async"
-        fetchPriority={priority ? "high" : afterContent ? "low" : "auto"}
+        fetchPriority={priority ? "high" : "auto"}
         draggable={false}
       />
       {processGears ? (
@@ -841,6 +845,7 @@ export function ContactForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [selectedPackageId, setSelectedPackageId] = useState<WebsitePackageId | null>(null);
+  const [historicalPlan, setHistoricalPlan] = useState(false);
 
   const [submitState, setSubmitState] = useState<
     "idle" | "sending" | "success" | "error"
@@ -881,7 +886,13 @@ export function ContactForm() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const selectedPackage = getWebsitePackage(params.get("paket"));
-    queueMicrotask(() => setSelectedPackageId(selectedPackage?.id ?? null));
+    // A plan from the earlier Planner keeps its details in the message, but
+    // never becomes a selection of a package on sale now.
+    const historical = plannerHandoffStatus(window.location.search, WEBSITE_PACKAGES) === "historical";
+    queueMicrotask(() => {
+      setSelectedPackageId(historical ? null : selectedPackage?.id ?? null);
+      setHistoricalPlan(historical);
+    });
 
     const requestedLanguage = params.get("lang");
     if (requestedLanguage === "sv" || requestedLanguage === "en") setLang(requestedLanguage);
@@ -890,7 +901,7 @@ export function ContactForm() {
     if (!textarea) return;
     if (!textarea.value.trim()) {
       const prefill = buildAuditContactPrefill(window.location.search)
-        || buildPlannerContactPrefill(window.location.search);
+        || buildPlannerContactPrefill(window.location.search, WEBSITE_PACKAGES);
       if (prefill) textarea.value = prefill;
     }
     autoResizeTextarea(textarea);
@@ -955,6 +966,23 @@ export function ContactForm() {
       onInput={clearInvalid}
       aria-busy={submitState === "sending"}
     >
+      {historicalPlan && (
+        <div className="contact-package-context contact-historical-plan" role="status">
+          <p>
+            {sv
+              ? "Din plan gjordes i en tidigare version av planeraren. Den följer med oförändrad i meddelandet, och dess uppskattning är historisk och inte bindande."
+              : "Your plan was made in an earlier version of the Planner. It is included unchanged in the message, and its estimate is historical and not binding."}
+          </p>
+          <p>{sv ? "Paketen i dag, exklusive moms:" : "Packages today, excluding VAT:"}</p>
+          <ul>
+            {WEBSITE_PACKAGES.map((item) => (
+              <li key={item.id}>
+                <strong>{item.name[sv ? "sv" : "en"]}</strong> {item.priceExVat}, {item.pages[sv ? "sv" : "en"].toLowerCase()}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {selectedPackageId && (
         <div className="contact-package-context" role="status">
           <span>{sv ? "Valt paket" : "Selected package"}</span>

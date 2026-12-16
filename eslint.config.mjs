@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local, git-ignored review evidence and its throwaway scripts.
+    "outputs/**",
   ]),
 ]);
 

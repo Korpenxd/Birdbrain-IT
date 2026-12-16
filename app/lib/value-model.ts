@@ -23,7 +23,13 @@ export type ValueResult = {
   websiteCustomers: number;
   revenue: number;
   contribution: number;
-  /** Customers due to the website needed to cover the investment, or null when impossible. */
+  /** Contribution each customer leaves after variable costs. */
+  contributionPerCustomer: number;
+  /**
+   * Break-even threshold: customers due to the website needed to cover the
+   * investment, whatever the monthly volume. null when a customer leaves no
+   * contribution. This is not a projection that they will arrive.
+   */
   customersToCover: number | null;
   /** Months until the contribution covers the investment, or null when it never does. */
   monthsToCover: number | null;
@@ -50,9 +56,24 @@ export function calculateValue(input: ValueAssumptions): ValueResult {
     websiteCustomers,
     revenue,
     contribution,
+    contributionPerCustomer: perCustomer,
     customersToCover: perCustomer > 0 ? Math.ceil(investment / perCustomer) : null,
     monthsToCover: contribution > 0 ? investment / contribution : null,
   };
+}
+
+/**
+ * Which payback statement the assumptions support:
+ * - "no-margin": a customer leaves nothing after variable costs, so no number of customers covers the cost;
+ * - "no-contribution": there is a threshold, but the assumptions attribute no contribution to the website, so the cost is not recovered;
+ * - "projected": the cost is recovered after monthsToCover months under the assumptions.
+ */
+export type PaybackOutcome = "no-margin" | "no-contribution" | "projected";
+
+export function paybackOutcome(result: ValueResult): PaybackOutcome {
+  if (result.customersToCover === null) return "no-margin";
+  if (result.monthsToCover === null) return "no-contribution";
+  return "projected";
 }
 
 /** The made-up small-business example shown on the home page. */

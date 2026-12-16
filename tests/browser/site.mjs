@@ -72,6 +72,7 @@ for (const engine of engines) {
           check(state.cookies === "", `${tag} ${path} no cookies`);
           check(state.policyLink, `${tag} ${path} footer links the privacy policy`);
           check(state.h1.length > 0, `${tag} ${path} has a heading`);
+          check(state.lang === lang, `${tag} ${path} document language is ${lang}`);
           if (headings[path]) check(state.h1 === headings[path][lang], `${tag} ${path} heading in ${lang}`);
           if (engine === "chromium") {
             await page.addScriptTag({ content: axeSource });
@@ -147,6 +148,72 @@ for (const engine of engines) {
       check(await page.inputValue('textarea[name="message"]') !== "", `${engine} contact form: message kept after an error`);
     }
     check(received?.email === "test@example.com" && !("website" in (received ?? {}) && received.website), `${engine} contact form: sends the fields, honeypot empty`);
+    await context.close();
+  }
+
+  // Planner handoffs: an earlier Planner's plan stays unchanged, is labelled
+  // historical and never becomes a current package selection.
+  const planner = "https://planner.birdbrain.it/s/K7f2Qa";
+  const handoffs = [
+    { name: "legacy sv", lang: "sv", params: { planner, lang: "sv", type: "Företagswebbplats", scope: "Upp till 5 sidor", estimate: "16 900 kr", paket: "webbpaket" }, historical: true, packageId: null, text: ["Omfattning: Upp till 5 sidor", "Historisk uppskattning från planeraren, inte bindande:\n16 900 kr"] },
+    { name: "legacy en", lang: "en", params: { planner, lang: "en", type: "Business website", scope: "Up to 5 pages", estimate: "16 900 kr", paket: "webbpaket" }, historical: true, packageId: null, text: ["Scope: Up to 5 pages", "Historical Planner estimate, not binding:\n16 900 kr"] },
+    { name: "current sv", lang: "sv", params: { planner, lang: "sv", scope: "Två sidor", estimate: "Fast paketpris 14 875 kr (inkl. moms)", paket: "webbpaket" }, historical: false, packageId: "webbpaket", text: ["Valt paket: Webbpaket", "Uppskattad projektkostnad:"] },
+    { name: "website package link", lang: "sv", params: { paket: "webbpaket-plus" }, historical: false, packageId: "webbpaket-plus", text: [] },
+  ];
+  for (const handoff of handoffs) {
+    const context = await newContext(browser, { lang: "sv", theme: "dark", width: 390 });
+    const page = await context.newPage();
+    let received = null;
+    await page.route("**/api/contact", async (route) => {
+      received = route.request().postDataJSON();
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
+    });
+    await page.goto(`${baseUrl}/kontakt?${new URLSearchParams(handoff.params)}`, { waitUntil: "networkidle" });
+    const tag = `${engine} planner handoff ${handoff.name}`;
+    const message = await page.inputValue('textarea[name="message"]');
+    for (const text of handoff.text) check(message.includes(text), `${tag}: message has "${text.split("\n")[0]}"`);
+    check(await page.evaluate(() => document.documentElement.lang) === handoff.lang, `${tag}: page language ${handoff.lang}`);
+    const note = await page.locator(".contact-historical-plan").count();
+    check(note === (handoff.historical ? 1 : 0), `${tag}: historical note ${handoff.historical ? "shown" : "absent"}`);
+    if (handoff.historical) {
+      const noteText = await page.locator(".contact-historical-plan").innerText();
+      check(noteText.includes("11 900 kr") && noteText.includes("21 900 kr"), `${tag}: today's packages shown separately`);
+      check(!message.includes("11 900"), `${tag}: message keeps the historical figures only`);
+    }
+    if (engine === "chromium") {
+      await page.addScriptTag({ content: axeSource });
+      const violations = await page.evaluate(async () => (await window.axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations.map((item) => item.id));
+      check(violations.length === 0, `${tag}: axe WCAG 2.1 AA ${violations.join(" ")}`);
+    }
+    await page.fill('input[name="name"]', "Testperson");
+    await page.fill('input[name="email"]', "test@example.com");
+    if (!message) await page.fill('textarea[name="message"]', "Ett testmeddelande från webbläsartesterna.");
+    await page.click('button[type="submit"]');
+    await page.waitForSelector(".form-note-success", { timeout: 10000 }).catch(() => {});
+    check(received?.packageId === handoff.packageId, `${tag}: submits package ${handoff.packageId}`);
+    check(handoff.text.every((text) => received?.message?.includes(text)), `${tag}: submitted message unchanged`);
+    await context.close();
+  }
+
+  // Value calculator: the break-even point is separate from projected payback.
+  for (const lang of ["sv", "en"]) {
+    const context = await newContext(browser, { lang, theme: "light", width: 390 });
+    const page = await context.newPage();
+    await page.goto(`${baseUrl}/paket`, { waitUntil: "networkidle" });
+    const calculator = page.locator("details", { has: page.locator(".value-outputs") });
+    await calculator.locator("summary").click();
+    const cover = () => calculator.locator(".value-cover").allInnerTexts();
+    const tag = `${engine} ${lang} calculator`;
+    const ordinary = await cover();
+    check(ordinary.length === 2 && /\b4\b/.test(ordinary[0]) && /2[,.]5/.test(ordinary[1]), `${tag}: break-even 4 customers, about 2.5 months`);
+    const inputs = calculator.locator('input[type="number"]');
+    await inputs.nth(3).fill("0");
+    const zeroShare = await cover();
+    check(zeroShare.length === 2 && /\b4\b/.test(zeroShare[0]) && /täcks inte|not recovered/.test(zeroShare[1]) && !/månader|months/.test(zeroShare[1]), `${tag}: zero attribution says the cost is not recovered`);
+    await inputs.nth(3).fill("50");
+    await inputs.nth(5).fill("0");
+    const zeroMargin = await cover();
+    check(zeroMargin.length === 1 && /oavsett antal kunder|any number of customers/.test(zeroMargin[0]), `${tag}: zero margin has no break-even point`);
     await context.close();
   }
 

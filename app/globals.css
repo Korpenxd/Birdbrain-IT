@@ -3371,6 +3371,19 @@ html[data-theme="light"] .contact-form .form-note.form-note-error {
   color: var(--muted);
 }
 
+.contact-historical-plan {
+  display: grid;
+  gap: 8px;
+}
+
+.contact-historical-plan :is(p, ul) {
+  margin: 0;
+}
+
+.contact-historical-plan ul {
+  padding-left: 1.2em;
+}
+
 /* Theme and language switches */
 :is(.theme-toggle, .language-toggle) {
   transition: border-color var(--quick) ease;

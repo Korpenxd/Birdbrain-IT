@@ -29,6 +29,8 @@ export type LegalField = {
   value: string | null;
   /** ISO date the owner confirmed the value, for the record. */
   confirmedOn: string | null;
+  /** The value is itself a date (YYYY-MM-DD) and needs no separate confirmation date. */
+  selfDated?: true;
   label: Localized;
   /** Shown only in local development while the value is unconfirmed. */
   placeholder: Localized;
@@ -73,6 +75,7 @@ export const LEGAL_ENTITY: Readonly<Record<LegalFieldId, LegalField>> = {
 export const PRIVACY_POLICY_EFFECTIVE: LegalField = {
   value: null,
   confirmedOn: null,
+  selfDated: true,
   label: { sv: "Gäller från", en: "Effective from" },
   placeholder: { sv: "Datum sätts vid publicering", en: "Date set on publication" },
 };
@@ -96,35 +99,52 @@ export const OPERATIONAL_DEFAULTS = {
 } as const;
 
 /**
+ * The confirmations every production release requires. This list is fixed in
+ * code, separately from RELEASE_CONFIRMATIONS, so deleting or renaming an
+ * entry there blocks the release instead of quietly removing the check.
+ */
+export const REQUIRED_CONFIRMATION_IDS = [
+  "plannerShareLinkExpiry",
+  "processorAgreements",
+  "microsoftDataLocation",
+  "auditPageSpeed",
+  "vercelPlan",
+  "emailWithoutTracking",
+] as const;
+
+export type ConfirmationId = (typeof REQUIRED_CONFIRMATION_IDS)[number];
+export type ReleaseConfirmation = { confirmedOn: string | null; description: string };
+
+/**
  * Facts the privacy policy states that live outside this repository. Each
  * must be checked and dated by the owner before a production release.
  */
-export const RELEASE_CONFIRMATIONS = {
+export const RELEASE_CONFIRMATIONS: Readonly<Record<ConfirmationId, ReleaseConfirmation>> = {
   plannerShareLinkExpiry: {
-    confirmedOn: null as string | null,
-    description: "The 90-day expiry on new Planner share links is deployed (bb-planner, branch privacy/operational-defaults).",
+    confirmedOn: null,
+    description: "The 90-day expiry on new Planner share links is deployed in the live Planner, and any change to existing links has been repaired, verified and approved in the Planner campaign (its share-link migration is unsafe until then).",
   },
   processorAgreements: {
-    confirmedOn: null as string | null,
+    confirmedOn: null,
     description: "Data processing agreements are in place for Vercel (plan covered by its DPA), Resend, Upstash and Microsoft 365 via GoDaddy, and their transfer safeguards are checked.",
   },
   microsoftDataLocation: {
-    confirmedOn: null as string | null,
+    confirmedOn: null,
     description: "The Microsoft 365 admin centre shows the tenant's data location in the EU.",
   },
   auditPageSpeed: {
-    confirmedOn: null as string | null,
+    confirmedOn: null,
     description: "Whether the Website Audit sends URLs to Google PageSpeed is checked, and the policy matches.",
   },
   vercelPlan: {
-    confirmedOn: null as string | null,
+    confirmedOn: null,
     description: "The Vercel plan permits commercial use (Hobby is for personal, non-commercial use) and is covered by Vercel's DPA (Pro and Enterprise). Deferred by the owner until the business has income; unresolved.",
   },
   emailWithoutTracking: {
-    confirmedOn: null as string | null,
+    confirmedOn: null,
     description: "Outreach emails are sent from a normal mailbox with no open or click tracking.",
   },
-} as const;
+};
 
 /**
  * Details that must be published before release. Sources: aktiebolagslagen
@@ -140,8 +160,19 @@ export const MANDATORY_DISCLOSURES: readonly LegalFieldId[] = ["legalName", "org
  */
 export const SHOW_LEGAL_PLACEHOLDERS = process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_VERCEL_ENV === "preview";
 
+/**
+ * The value to publish, or null. A value is published only together with a
+ * valid confirmation date (or, for a date field, when it is a real date), so a
+ * draft value typed into the configuration never reaches a page.
+ */
+export function publishableLegalValue(field: LegalField, today = new Date()): string | null {
+  if (!field.value) return null;
+  const dated = field.selfDated ? isConfirmationDate(field.value, new Date(8.64e15)) : isConfirmationDate(field.confirmedOn, today);
+  return dated ? field.value : null;
+}
+
 export function confirmedLegalValue(id: LegalFieldId): string | null {
-  return LEGAL_ENTITY[id].value;
+  return publishableLegalValue(LEGAL_ENTITY[id]);
 }
 
 export function missingMandatoryDisclosures(entity: Readonly<Record<LegalFieldId, LegalField>> = LEGAL_ENTITY): LegalFieldId[] {
@@ -152,7 +183,8 @@ export function missingMandatoryDisclosures(entity: Readonly<Record<LegalFieldId
 export type LegalReleaseConfig = {
   entity: Readonly<Record<LegalFieldId, LegalField>>;
   policyEffective: LegalField;
-  confirmations: Readonly<Record<string, { confirmedOn: string | null; description: string }>>;
+  /** Checked against REQUIRED_CONFIRMATION_IDS: every one must be present, nothing else may be. */
+  confirmations: unknown;
   /** For tests; defaults to now. */
   today?: Date;
 };
@@ -209,9 +241,43 @@ export function legalReleaseBlockers(config: LegalReleaseConfig = { entity: LEGA
   const effective = config.policyEffective.value;
   if (!effective) blockers.push("Privacy policy effective date is not set");
   else if (!isConfirmationDate(effective, new Date(8.64e15))) blockers.push("Privacy policy effective date must be YYYY-MM-DD");
-  for (const item of Object.values(config.confirmations)) {
-    if (!item.confirmedOn) blockers.push(item.description);
-    else if (!isConfirmationDate(item.confirmedOn, today)) blockers.push(`Invalid confirmation date for: ${item.description}`);
+  blockers.push(...confirmationBlockers(config.confirmations, today));
+  return blockers;
+}
+
+/**
+ * Problems with the release confirmations. The required list comes from
+ * REQUIRED_CONFIRMATION_IDS, not from what the configuration happens to
+ * contain. Keys in an object are unique, so a confirmation cannot be listed
+ * twice; a second copy under another name is reported as unrecognised.
+ */
+export function confirmationBlockers(confirmations: unknown, today = new Date()): string[] {
+  if (!confirmations || typeof confirmations !== "object" || Array.isArray(confirmations)) {
+    return ["Release confirmations are missing or malformed (expected an object keyed by confirmation id)"];
+  }
+  const entries = confirmations as Record<string, unknown>;
+  const required: readonly string[] = REQUIRED_CONFIRMATION_IDS;
+  const blockers: string[] = [];
+  for (const id of REQUIRED_CONFIRMATION_IDS) {
+    if (!Object.hasOwn(entries, id)) {
+      blockers.push(`Release confirmation "${id}" is missing from the configuration`);
+      continue;
+    }
+    const item = entries[id];
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      blockers.push(`Release confirmation "${id}" is malformed`);
+      continue;
+    }
+    const { confirmedOn, description } = item as Record<string, unknown>;
+    if (typeof description !== "string" || !description.trim()) {
+      blockers.push(`Release confirmation "${id}" has no description`);
+      continue;
+    }
+    if (confirmedOn === null || confirmedOn === undefined || confirmedOn === "") blockers.push(description);
+    else if (typeof confirmedOn !== "string" || !isConfirmationDate(confirmedOn, today)) blockers.push(`Invalid confirmation date for: ${description}`);
+  }
+  for (const id of Object.keys(entries)) {
+    if (!required.includes(id)) blockers.push(`Release confirmation "${id}" is not recognised; add it to REQUIRED_CONFIRMATION_IDS or remove it`);
   }
   return blockers;
 }
