@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  buildPlannerContactPrefill as buildWith,
-  contactLinkContext,
-  validatePlannerSummaryUrl,
-} from "../app/lib/planner-contact.ts";
+import { buildContactPrefill, contactLinkContext } from "../app/lib/contact-link.ts";
+import { validatePlannerSummaryUrl } from "../app/lib/planner-contact.ts";
 import { WEBSITE_PACKAGES } from "../app/lib/packages.ts";
 
-const build = (params, currentValue) => buildWith(`?${new URLSearchParams(params)}`, WEBSITE_PACKAGES, currentValue);
-const buildRaw = (search, currentValue) => buildWith(search, WEBSITE_PACKAGES, currentValue);
+const buildRaw = (search) => buildContactPrefill(search, WEBSITE_PACKAGES)?.text ?? "";
+const build = (params) => buildRaw(`?${new URLSearchParams(params)}`);
 const context = (params) => contactLinkContext(typeof params === "string" ? params : `?${new URLSearchParams(params)}`, WEBSITE_PACKAGES);
+const PLANNER = { kind: "integration", audit: false, planner: true };
 
 const plannerUrl = "https://planner.birdbrain.it/?step=summary#plan=exact-reference";
 const shortPlannerUrl = "https://planner.birdbrain.it/s/K7f2Qa";
@@ -30,21 +28,34 @@ test("a website package link naming one known package is a verified selection", 
   assert.equal(build({}), "");
 });
 
-test("website package links that are repeated, conflicting or unknown select nothing", () => {
-  for (const search of ["?paket=webbpaket&paket=webbpaket-plus", "?paket=webbpaket&paket=webbpaket", "?paket=enterprise", "?paket=", "?paket=WEBBPAKET", "?paket=webbpaket%20"]) {
+test("website package links that are repeated, conflicting or unknown select nothing and are disclosed", () => {
+  for (const search of ["?paket=webbpaket&paket=webbpaket-plus", "?paket=webbpaket&paket=webbpaket", "?paket=webbpaket&paket=", "?paket=enterprise", "?paket=", "?paket", "?paket=WEBBPAKET", "?paket=webbpaket%20"]) {
     assert.deepEqual(context(search), { kind: "none" }, search);
   }
   // A conflicting pair is not silently dropped: the message names both.
   const message = buildRaw("?paket=webbpaket&paket=webbpaket-plus");
-  assert.match(message, /Paket i länken \(flera värden, oklart vilket som gäller\): Webbpaket; Webbpaket Plus/);
+  assert.match(message, /Paket som nämns i länken \(flera värden i länken\):\nWebbpaket\nWebbpaket Plus/);
   assert.doesNotMatch(message, /Webbplatsplaneraren/);
+  // Refused values are named, never echoed.
+  for (const search of ["?paket=enterprise", "?paket=WEBBPAKET", "?paket=webbpaket%20"]) {
+    const refused = buildRaw(search);
+    assert.match(refused, /Uppgifter i länken som inte kunde läsas och inte togs med: paket\./, search);
+    assert.doesNotMatch(refused, /enterprise|WEBBPAKET/, search);
+  }
+  // A bare or empty package carries nothing to say.
+  assert.equal(buildRaw("?paket="), "");
+  assert.equal(buildRaw("?paket"), "");
 });
 
-test("any Planner data makes a handoff, and a handoff is never a verified selection", () => {
+test("any Planner parameter makes a handoff, whatever its value, and a handoff is never a verified selection", () => {
   for (const name of ["planner", "type", "scope", "direction", "estimate"]) {
-    assert.deepEqual(context({ [name]: "x", paket: "webbpaket" }), { kind: "planner" }, name);
+    for (const value of ["x", "", "   ", "%20", "%00"]) {
+      assert.deepEqual(context(`?${name}=${value}&paket=webbpaket`), PLANNER, `${name}=${value}`);
+    }
+    assert.deepEqual(context(`?${name}&paket=webbpaket`), PLANNER, `bare ${name}`);
+    assert.deepEqual(context(`?${name}=&${name}=&paket=webbpaket`), PLANNER, `repeated empty ${name}`);
   }
-  assert.deepEqual(context({ planner: shortPlannerUrl, scope: "Två sidor", paket: "webbpaket", estimate: "Fast paketpris 14 875 kr (inkl. moms)" }), { kind: "planner" });
+  assert.deepEqual(context({ planner: shortPlannerUrl, scope: "Två sidor", paket: "webbpaket", estimate: "Fast paketpris 14 875 kr (inkl. moms)" }), PLANNER);
 });
 
 test("a Planner handoff keeps the package as a preference and the estimate verbatim, in both languages", () => {
@@ -72,7 +83,7 @@ test("a Planner handoff keeps the package as a preference and the estimate verba
 test("Phase 4D: the legacy 16 900 kr handoff is preserved, labelled non-binding and not a current selection", () => {
   for (const [lang, type, scope] of [["sv", "Företagswebbplats", "Upp till 5 sidor"], ["en", "Business website", "Up to 5 pages"]]) {
     const params = { planner: shortPlannerUrl, lang, type, scope, estimate: "16 900 kr", paket: "webbpaket" };
-    assert.deepEqual(context(params), { kind: "planner" });
+    assert.deepEqual(context(params), PLANNER);
     const message = build(params);
     assert.ok(message.includes(`${lang === "sv" ? svEstimate : enEstimate}:\n16 900 kr`));
     assert.ok(message.includes(scope));
@@ -86,8 +97,8 @@ test("Phase 4E round 1: a reopened legacy-scope plan with Plus keeps Plus as the
 });
 
 test("Phase 4E round 1: mixed old and new prices, or no estimate, are never a current selection", () => {
-  assert.deepEqual(context({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket", estimate: "14 875 kr – 16 900 kr (incl. VAT)" }), { kind: "planner" });
-  assert.deepEqual(context({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket" }), { kind: "planner" });
+  assert.deepEqual(context({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket", estimate: "14 875 kr – 16 900 kr (incl. VAT)" }), PLANNER);
+  assert.deepEqual(context({ planner: shortPlannerUrl, scope: "One page", paket: "webbpaket" }), PLANNER);
   assert.match(build({ planner: shortPlannerUrl, lang: "en", paket: "webbpaket", estimate: "14 875 kr – 16 900 kr (incl. VAT)" }), /\n14 875 kr – 16 900 kr \(incl\. VAT\)\n/);
 });
 
@@ -100,7 +111,7 @@ test("Phase 4E round 2: currency, sign and VAT wording never confirm a package",
   for (const estimate of estimates) {
     for (const paket of ["webbpaket", "webbpaket-plus"]) {
       const params = { planner: shortPlannerUrl, lang: "sv", scope: "En sida", paket, estimate };
-      assert.deepEqual(context(params), { kind: "planner" }, estimate);
+      assert.deepEqual(context(params), PLANNER, estimate);
       const message = build(params);
       // Copied exactly, under the non-binding label, never converted or corrected.
       assert.ok(message.includes(`${svEstimate}:\n${estimate}\n`), estimate);
@@ -132,7 +143,7 @@ test("Phase 4E round 2: contradictory scopes and repeated parameters are shown a
 test("unknown and malformed values are named, never echoed", () => {
   const message = build({ planner: shortPlannerUrl, lang: "en", type: "<script>alert(1)</script>", scope: "Unlimited pages", direction: "javascript:alert(1)", paket: "enterprise", estimate: "x".repeat(181) });
   assert.doesNotMatch(message, /<script>|Unlimited|javascript:|enterprise|xxxx/);
-  assert.match(message, /Planner details that could not be read and were left out: website type, scope, design direction, package, estimate\./);
+  assert.match(message, /Details from the Planner that could not be read and were left out: website type, scope, design direction, package, estimate\./);
   assert.match(message, /Planner summary:\nhttps:\/\/planner\.birdbrain\.it\/s\/K7f2Qa/);
 });
 
@@ -150,22 +161,30 @@ test("oversized input stays within the form's message limit", () => {
   const message = build({ planner: longCanonical, scope: "En sida", estimate: "11 900 kr" });
   assert.ok(message.length < 4_100, String(message.length));
   assert.match(message, /Omfattning: En sida/);
-  assert.match(message, /inte kunde läsas och inte togs med: länk till sammanfattningen\./);
-  // Many repeats: at most three values are read, the rest makes the field unreadable.
+  assert.match(message, /Utelämnat för att meddelandet inte skulle bli för långt: länk till sammanfattningen\./);
+  // Many repeats: at most three values are read, and the rest are disclosed.
   const repeated = buildRaw(`?planner=${encodeURIComponent(shortPlannerUrl)}${"&estimate=11%20900%20kr".repeat(50)}${"&scope=En%20sida".repeat(50)}`);
   assert.ok(repeated.length < 1_000, String(repeated.length));
-  assert.match(repeated, /uppskattning|omfattning/);
+  assert.match(repeated, /Fler än tre värden skickades, och bara de tre första lästes: omfattning, uppskattning\./);
   // Worst case: every field at its limit and repeated.
   const worst = buildRaw(`?lang=sv${["planner", "type", "scope", "direction", "paket", "estimate"].map((name) => `&${name}=${"Z".repeat(180)}`.repeat(3)).join("")}&estimate=${"9".repeat(180)}&estimate=${"8".repeat(180)}&estimate=${"7".repeat(180)}`);
-  assert.ok(worst.length < 5_000, String(worst.length));
+  assert.ok(worst.length <= 4_000, String(worst.length));
 });
 
-test("missing values and empty fields", () => {
-  // An empty value counts as missing: no handoff, no note.
-  assert.equal(build({ planner: "" }), "");
-  assert.equal(build({ estimate: "  " }), "");
+test("Round 3 finding: empty and bare Planner markers stay a handoff and never fall back to a package selection", () => {
+  for (const search of ["?planner=&paket=webbpaket", "?planner&paket=webbpaket", "?estimate=%20%20&paket=webbpaket-plus", "?scope=&scope=&paket=webbpaket"]) {
+    assert.deepEqual(context(search), PLANNER, search);
+    const message = buildRaw(search);
+    assert.match(message, /Jag har fyllt i Webbplatsplaneraren/, search);
+    assert.match(message, /Paket som önskas i planeraren: Webbpaket/, search);
+    assert.doesNotMatch(message, /Valt paket/, search);
+  }
+  // With nothing usable at all, the message says so.
+  for (const search of ["?planner=", "?planner", "?estimate=%20", "?lang=en&scope="]) {
+    assert.deepEqual(context(search), PLANNER, search);
+    assert.match(buildRaw(search), /(innehöll inga uppgifter som kunde användas|held no details that could be used)\./, search);
+  }
   assert.equal(build({ lang: "en" }), "");
-  assert.deepEqual(context({ planner: "", paket: "webbpaket" }), { kind: "website-package", packageId: "webbpaket" });
   const scopeOnly = build({ planner: "", scope: "Två sidor", estimate: "" });
   assert.match(scopeOnly, /Omfattning: Två sidor/);
   assert.doesNotMatch(scopeOnly, /inte kunde läsas|Delbar|Uppskattning/);
@@ -186,17 +205,12 @@ test("historical and current Planner formats are both accepted and treated alike
   const current = { planner: shortPlannerUrl, lang: "sv", type: "Företagswebbplats", scope: "Två sidor", estimate: "Fast paketpris 11 900 kr + tillval som offereras separat (exkl. moms)", paket: "webbpaket" };
   const custom = { planner: plannerUrl, lang: "sv", type: "Webbutik", scope: "11–20 sidor", estimate: "35 000 kr – 40 000 kr (exkl. moms)" };
   for (const params of [historical, current, custom]) {
-    assert.deepEqual(context(params), { kind: "planner" });
+    assert.deepEqual(context(params), PLANNER);
     const message = build(params);
     assert.ok(message.includes(`${svEstimate}:\n${params.estimate}`));
     assert.ok(message.includes(params.scope));
   }
   assert.doesNotMatch(build(custom), /Paket som önskas/);
-});
-
-test("existing text is never overwritten", () => {
-  assert.equal(build({ planner: shortPlannerUrl, type: "Webbutik" }, "My existing message"), "My existing message");
-  assert.equal(buildRaw("?paket=webbpaket&paket=webbpaket-plus", "Mitt eget"), "Mitt eget");
 });
 
 test("the language hint on a package link keeps its earlier prefill", () => {

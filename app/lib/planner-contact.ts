@@ -1,19 +1,25 @@
+import { addField, emptySection, fieldLines, readField, type HandoffSection, type Locale, type Localized } from "./contact-fields.ts";
+
 /**
  * Contact links from the Website Planner and from the website's own package
- * pages.
+ * pages. `contact-link.ts` combines them with the Audit handoff.
  *
  * The contract is deliberately conservative:
- * - A website package link (`?paket=<id>` and nothing from the Planner) is a
- *   verified selection of a package on sale now, when it names exactly one
- *   known package.
+ * - A website package link (`?paket=<id>` and no integration parameter) is a
+ *   verified selection of a package on sale now, when `paket` appears once
+ *   and names a known package. Repeated, unknown or excess values are named
+ *   in the message and select nothing.
+ * - A link is a Planner handoff when any Planner parameter is present, even
+ *   empty or with a refused value.
  * - A Planner handoff is never a verified package selection. Planner links
  *   carry no version, so the website cannot tell which offer a plan used.
  *   The package becomes the customer's stated preference, and the estimate
  *   is copied exactly as sent and labelled indicative and not binding. No
  *   amount in it is read, converted or compared.
- * - Every field is read with all its values. A repeated field is ambiguous
- *   and all its recognised values are shown under that label. A value that
- *   fails validation is not shown; the field is named in the message instead.
+ * - Every field is read with up to three values. A repeated field is
+ *   ambiguous and all its recognised values are shown under that label. A
+ *   value that fails validation is not shown; the field is named instead, and
+ *   values beyond the third are disclosed as not read.
  * - Today's prices and page counts are shown only from the website's own
  *   package configuration, beside the form, never mixed into the message.
  *
@@ -22,10 +28,6 @@
 
 const MAX_REFERENCE_LENGTH = 8_192;
 const MAX_FIELD_LENGTH = 180;
-/** At most this many values of one field are read; more makes it unreadable. */
-const MAX_VALUES_PER_FIELD = 3;
-/** The prefill stays well under the form's 5,000-character message limit. */
-const PREFILL_BUDGET = 4_000;
 
 const ALLOWED_WEBSITE_TYPES = new Set([
   "Portfolio", "Företagswebbplats", "Business website", "Restaurang eller café", "Restaurant or café",
@@ -78,15 +80,18 @@ export function validatePlannerSummaryUrl(value: string | null): string | null {
   }
 }
 
-type Locale = "sv" | "en";
-type Localized = { sv: string; en: string };
 /** What the contact page needs from the website's package configuration. */
 export type PackageNames<Id extends string = string> = { id: Id; name: Localized };
 
-const PLANNER_FIELDS = ["planner", "type", "scope", "direction", "estimate"] as const;
-type FieldName = (typeof PLANNER_FIELDS)[number] | "paket";
+/** Every parameter that marks a Planner handoff, judged by presence alone. `paket` and `lang` do not. */
+export const PLANNER_FIELDS = ["planner", "type", "scope", "direction", "estimate"] as const;
+type PlannerField = (typeof PLANNER_FIELDS)[number];
 
-const LABELS: Record<FieldName, Localized> = {
+export function hasPlannerParameters(params: URLSearchParams) {
+  return PLANNER_FIELDS.some((name) => params.has(name));
+}
+
+const LABELS: Record<PlannerField | "paket", Localized> = {
   type: { sv: "Webbplatstyp", en: "Website type" },
   scope: { sv: "Omfattning", en: "Scope" },
   direction: { sv: "Visuell riktning", en: "Design direction" },
@@ -94,7 +99,7 @@ const LABELS: Record<FieldName, Localized> = {
   estimate: { sv: "Uppskattning från planeraren (vägledande, inte bindande)", en: "Planner estimate (indicative, not binding)" },
   planner: { sv: "Delbar sammanfattning", en: "Planner summary" },
 };
-const FIELD_NAMES: Record<FieldName, Localized> = {
+const NAMES: Record<PlannerField | "paket", Localized> = {
   type: { sv: "webbplatstyp", en: "website type" },
   scope: { sv: "omfattning", en: "scope" },
   direction: { sv: "visuell riktning", en: "design direction" },
@@ -102,110 +107,37 @@ const FIELD_NAMES: Record<FieldName, Localized> = {
   estimate: { sv: "uppskattning", en: "estimate" },
   planner: { sv: "länk till sammanfattningen", en: "summary link" },
 };
+/** Left out first when the prefill is too long: the summary link, then the estimate. */
+const DROP_RANK: Record<PlannerField | "paket", number> = { planner: 40, estimate: 20, paket: 4, direction: 3, scope: 2, type: 1 };
 
-type FieldReading = { values: string[]; ambiguous: boolean; unreadable: boolean };
+function packageReader(packages: readonly PackageNames[], locale: Locale) {
+  return (id: string) => packages.find((item) => item.id === id)?.name[locale] ?? null;
+}
 
-/** All values of one field, validated. Never more than MAX_VALUES_PER_FIELD. */
-function readField(params: URLSearchParams, name: FieldName, parse: (value: string) => string | null): FieldReading {
-  // An empty value is a missing value, not an unreadable one.
-  const raw = params.getAll(name).filter((value) => value.trim() !== "");
-  const parsed = raw.slice(0, MAX_VALUES_PER_FIELD).map(parse);
-  const values = [...new Set(parsed.filter((value): value is string => value !== null))];
-  return {
-    values,
-    ambiguous: raw.length > 1,
-    unreadable: raw.length > MAX_VALUES_PER_FIELD || parsed.some((value) => value === null),
+/** What a Planner handoff contributes to the message. Its package is a preference, never a selection. */
+export function plannerHandoffSection(params: URLSearchParams, packages: readonly PackageNames[], locale: Locale): HandoffSection {
+  const section = emptySection("planner");
+  const parsers: Record<PlannerField | "paket", (value: string) => string | null> = {
+    type: (value) => allowedDisplayValue(value, ALLOWED_WEBSITE_TYPES),
+    scope: (value) => allowedDisplayValue(value, ALLOWED_SCOPES),
+    direction: (value) => allowedDisplayValue(value, ALLOWED_DIRECTIONS),
+    paket: packageReader(packages, locale),
+    estimate: safeDisplayValue,
+    planner: validatePlannerSummaryUrl,
   };
-}
-
-function hasPlannerData(params: URLSearchParams) {
-  return PLANNER_FIELDS.some((name) => params.getAll(name).some((value) => value.trim() !== ""));
-}
-
-export type ContactLinkContext<Id extends string = string> =
-  | { kind: "none" }
-  | { kind: "website-package"; packageId: Id }
-  | { kind: "planner" };
-
-/**
- * What a contact link is. Only a website package link naming exactly one
- * known package yields a verified package selection.
- */
-export function contactLinkContext<Id extends string>(search: string, packages: readonly PackageNames<Id>[]): ContactLinkContext<Id> {
-  const params = new URLSearchParams(search);
-  if (hasPlannerData(params)) return { kind: "planner" };
-  const requested = params.getAll("paket");
-  const selected = requested.length === 1 ? packages.find((item) => item.id === requested[0]) : undefined;
-  return selected ? { kind: "website-package", packageId: selected.id } : { kind: "none" };
-}
-
-export function buildPlannerContactPrefill(search: string, packages: readonly PackageNames[], currentValue = ""): string {
-  if (currentValue.trim()) return currentValue;
-
-  const params = new URLSearchParams(search);
-  const locale: Locale = params.get("lang") === "en" ? "en" : "sv";
-  const planner = hasPlannerData(params);
-  const packageName = (id: string) => packages.find((item) => item.id === id)?.name[locale] ?? null;
-  const readings: Record<FieldName, FieldReading> = {
-    type: readField(params, "type", (value) => allowedDisplayValue(value, ALLOWED_WEBSITE_TYPES)),
-    scope: readField(params, "scope", (value) => allowedDisplayValue(value, ALLOWED_SCOPES)),
-    direction: readField(params, "direction", (value) => allowedDisplayValue(value, ALLOWED_DIRECTIONS)),
-    paket: readField(params, "paket", packageName),
-    estimate: readField(params, "estimate", safeDisplayValue),
-    planner: readField(params, "planner", validatePlannerSummaryUrl),
-  };
-
-  const website = contactLinkContext(search, packages);
-  if (!planner) {
-    // A website link: only a language hint (kept from earlier releases) or a
-    // repeated package needs words in the message.
-    if (website.kind === "website-package" && params.has("lang")) {
-      return compose(locale, [`${locale === "sv" ? "Valt paket" : "Selected package"}: ${packageName(website.packageId)}`]);
-    }
-    if (readings.paket.ambiguous && readings.paket.values.length) {
-      const label = locale === "sv" ? "Paket i länken (flera värden, oklart vilket som gäller)" : "Package in the link (several values, unclear which applies)";
-      return compose(locale, [`${label}: ${readings.paket.values.join("; ")}`], false);
-    }
-    return currentValue;
+  for (const name of ["type", "scope", "direction", "paket", "estimate", "planner"] as const) {
+    const reading = readField(params, name, parsers[name]);
+    const block = name === "estimate" || name === "planner";
+    addField(section, reading, NAMES[name], fieldLines(reading, LABELS[name][locale], locale, block), DROP_RANK[name]);
   }
-
-  const render = (omitSummary: boolean) => {
-    const lines: string[] = [];
-    const omitted: FieldName[] = [];
-    for (const name of ["type", "scope", "direction", "paket", "estimate", "planner"] as const) {
-      const reading = readings[name];
-      const dropped = name === "planner" && omitSummary;
-      if (reading.unreadable || (dropped && reading.values.length)) omitted.push(name);
-      if (dropped || !reading.values.length) continue;
-      const label = reading.ambiguous
-        ? `${LABELS[name][locale]} (${locale === "sv" ? "flera värden i länken" : "several values in the link"})`
-        : LABELS[name][locale];
-      const block = name === "estimate" || name === "planner" || reading.values.length > 1;
-      if (block) lines.push("", `${label}:`, ...reading.values);
-      else lines.push(`${label}: ${reading.values[0]}`);
-    }
-    if (omitted.length) {
-      const names = omitted.map((name) => FIELD_NAMES[name][locale]).join(", ");
-      lines.push("", locale === "sv"
-        ? `Uppgifter från planeraren som inte kunde läsas och inte togs med: ${names}.`
-        : `Planner details that could not be read and were left out: ${names}.`);
-    }
-    return lines;
-  };
-
-  let lines = render(false);
-  if (compose(locale, lines).length > PREFILL_BUDGET) lines = render(true);
-  if (!lines.length) return currentValue;
-  return compose(locale, lines);
+  return section;
 }
 
-function compose(locale: Locale, body: string[], fromPlanner = true) {
-  const intro = !fromPlanner
-    ? [locale === "sv" ? "Hej!" : "Hello!", ""]
-    : locale === "sv"
-      ? ["Hej!", "", "Jag har fyllt i Webbplatsplaneraren och vill gärna diskutera det här projektet.", ""]
-      : ["Hello!", "", "I completed the Website Planner and would like to discuss this project.", ""];
-  const lines = [...intro, ...(body[0] === "" ? body.slice(1) : body)];
-  lines.push("", locale === "sv" ? "Övrig information:" : "Additional information:", "");
-  return lines.join("\n");
+/** The `paket` parameter outside a Planner handoff: named in the message, never a preference or selection. */
+export function linkPackageSection(params: URLSearchParams, packages: readonly PackageNames[], locale: Locale): HandoffSection {
+  const section = emptySection("link");
+  const reading = readField(params, "paket", packageReader(packages, locale));
+  const label = locale === "sv" ? "Paket som nämns i länken" : "Package named in the link";
+  addField(section, reading, NAMES.paket, fieldLines(reading, label, locale), DROP_RANK.paket);
+  return section;
 }

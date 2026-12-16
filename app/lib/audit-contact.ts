@@ -1,30 +1,41 @@
-const MAX_QUERY_LENGTH = 2_000;
+import { addField, emptySection, readField, type FieldReading, type HandoffSection, type Locale, type Localized } from "./contact-fields.ts";
+
 const MAX_SITE_LENGTH = 320;
 const MAX_FINDING_LENGTH = 160;
-const MAX_FINDINGS = 3;
 
 const CATEGORY_PARAMS = ["performance", "seo", "accessibility", "technical"] as const;
-type AuditCategoryParam = (typeof CATEGORY_PARAMS)[number];
-type AuditLocale = "sv" | "en";
+/** Every parameter the Audit sends. Any of them, even empty, marks an Audit handoff. */
+export const AUDIT_FIELDS = ["source", "site", "score", ...CATEGORY_PARAMS, "finding"] as const;
+type AuditField = (typeof AUDIT_FIELDS)[number];
 
-export type AuditContactContext = {
-  site: string;
-  score: number | null;
-  categories: Partial<Record<AuditCategoryParam, number>>;
-  findings: string[];
-  locale: AuditLocale;
+const NAMES: Record<AuditField | "result", Localized> = {
+  source: { sv: "källa", en: "source" },
+  site: { sv: "webbplats", en: "website" },
+  score: { sv: "totalpoäng", en: "overall score" },
+  performance: { sv: "prestanda", en: "performance" },
+  seo: { sv: "SEO", en: "SEO" },
+  accessibility: { sv: "tillgänglighet", en: "accessibility" },
+  technical: { sv: "teknik", en: "technical" },
+  finding: { sv: "viktiga punkter", en: "findings" },
+  result: { sv: "resultat", en: "result" },
+};
+const CATEGORY_LABELS: Record<(typeof CATEGORY_PARAMS)[number], Localized> = {
+  performance: { sv: "Prestanda", en: "Performance" },
+  seo: { sv: "SEO", en: "SEO" },
+  accessibility: { sv: "Tillgänglighet", en: "Accessibility" },
+  technical: { sv: "Teknik", en: "Technical" },
 };
 
-function safeScore(value: string | null): number | null {
-  if (!value || !/^\d{1,3}$/.test(value)) return null;
+function safeScore(value: string): string | null {
+  if (!/^\d{1,3}$/.test(value)) return null;
   const score = Number(value);
-  return Number.isInteger(score) && score >= 0 && score <= 100 ? score : null;
+  return score >= 0 && score <= 100 ? `${score}/100` : null;
 }
 
 function safeFinding(value: string): string | null {
-  if (!value || value.length > MAX_FINDING_LENGTH) return null;
+  if (value.length > MAX_FINDING_LENGTH) return null;
   const normalized = value.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim();
-  if (!normalized || normalized.length > MAX_FINDING_LENGTH || /[<>]/.test(normalized)) return null;
+  if (!normalized || /[<>]/.test(normalized)) return null;
   return normalized;
 }
 
@@ -57,58 +68,59 @@ export function validateAuditSite(value: string | null): string | null {
   }
 }
 
-export function parseAuditContactContext(search: string): AuditContactContext | null {
-  if (!search || search.length > MAX_QUERY_LENGTH) return null;
-  const params = new URLSearchParams(search);
-  if (params.get("source") !== "audit") return null;
-
-  const site = validateAuditSite(params.get("site"));
-  if (!site) return null;
-
-  const categories: Partial<Record<AuditCategoryParam, number>> = {};
-  for (const name of CATEGORY_PARAMS) {
-    const score = safeScore(params.get(name));
-    if (score !== null) categories[name] = score;
-  }
-
-  const findings = params.getAll("finding").map(safeFinding).filter((value): value is string => Boolean(value)).slice(0, MAX_FINDINGS);
-  return {
-    site,
-    score: safeScore(params.get("score")),
-    categories,
-    findings,
-    locale: params.get("lang") === "en" ? "en" : "sv",
-  };
+/** The link carries Audit parameters, judged by presence alone, never by value. */
+export function hasAuditParameters(params: URLSearchParams) {
+  return AUDIT_FIELDS.some((name) => params.has(name));
 }
 
-export function buildAuditContactPrefill(search: string, currentValue = ""): string {
-  if (currentValue.trim()) return currentValue;
-  const context = parseAuditContactContext(search);
-  if (!context) return currentValue;
-
-  const sv = context.locale === "sv";
-  const lines = sv
-    ? ["Jag körde Birdbrains webbplatsanalys och vill gärna ha hjälp med resultatet.", "", "Webbplats:", context.site]
-    : ["I ran the Birdbrain website audit and would like help with the results.", "", "Website:", context.site];
-
-  const categoryLabels: Record<AuditCategoryParam, { sv: string; en: string }> = {
-    performance: { sv: "Prestanda", en: "Performance" },
-    seo: { sv: "SEO", en: "SEO" },
-    accessibility: { sv: "Tillgänglighet", en: "Accessibility" },
-    technical: { sv: "Teknik", en: "Technical" },
-  };
-  if (context.score !== null || Object.keys(context.categories).length) {
-    lines.push("", sv ? "Auditresultat:" : "Audit result:");
-    if (context.score !== null) lines.push(`${context.score}/100`);
-    for (const name of CATEGORY_PARAMS) {
-      const value = context.categories[name];
-      if (value !== undefined) lines.push(`${categoryLabels[name][context.locale]}: ${value}/100`);
+/**
+ * What an Audit handoff contributes to the message. The details are used only
+ * when the link names the Audit as its one source and one public website;
+ * otherwise nothing in it can be tied to an audit, and every field sent is
+ * named as unread.
+ */
+export function auditHandoffSection(params: URLSearchParams, locale: Locale): HandoffSection {
+  const section = emptySection("audit");
+  const sent = (name: string) => params.getAll(name).some((value) => value.trim() !== "");
+  const sources = params.getAll("source");
+  const sites = params.getAll("site");
+  const site = sites.length === 1 ? validateAuditSite(sites[0]) : null;
+  const sourceValid = sources.length === 1 && sources[0] === "audit";
+  if (!sourceValid || !site) {
+    // Name what was wrong, then every other detail sent, as none of it can be used.
+    for (const name of AUDIT_FIELDS) {
+      const unusable = name === "source" ? !sourceValid : name === "site" ? !site : sent(name);
+      if (unusable) section.rejected.push(NAMES[name]);
     }
+    return section;
   }
-  if (context.findings.length) {
-    lines.push("", sv ? "Några viktiga punkter:" : "A few important findings:");
-    lines.push(...context.findings.map((finding) => `• ${finding}`));
+
+  const sv = locale === "sv";
+  section.items.push({ name: NAMES.site, lines: [sv ? "Webbplats:" : "Website:", site], dropRank: 5 });
+
+  // Scores: one result entry; a repeated score shows every value it was given.
+  const result: string[] = [];
+  const scoreReadings: [AuditField, FieldReading][] = [];
+  const score = readField(params, "score", safeScore);
+  scoreReadings.push(["score", score]);
+  if (score.values.length) result.push(score.ambiguous ? `${score.values.join(", ")} (${sv ? "flera värden i länken" : "several values in the link"})` : score.values[0]);
+  for (const name of CATEGORY_PARAMS) {
+    const reading = readField(params, name, safeScore);
+    scoreReadings.push([name, reading]);
+    if (!reading.values.length) continue;
+    const label = CATEGORY_LABELS[name][locale];
+    result.push(reading.ambiguous
+      ? `${label} (${sv ? "flera värden i länken" : "several values in the link"}): ${reading.values.join(", ")}`
+      : `${label}: ${reading.values[0]}`);
   }
-  lines.push("", sv ? "Övrig information:" : "Additional information:", "");
-  return lines.join("\n");
+  if (result.length) section.items.push({ name: NAMES.result, lines: [sv ? "Auditresultat:" : "Audit result:", ...result], dropRank: 10 });
+  for (const [name, reading] of scoreReadings) addField(section, reading, NAMES[name], [], 0);
+
+  // Findings are a list by nature, so several of them are not ambiguous.
+  const findings = readField(params, "finding", safeFinding);
+  const findingLines = findings.values.length
+    ? [sv ? "Några viktiga punkter:" : "A few important findings:", ...findings.values.map((finding) => `• ${finding}`)]
+    : [];
+  addField(section, findings, NAMES.finding, findingLines, 30);
+  return section;
 }

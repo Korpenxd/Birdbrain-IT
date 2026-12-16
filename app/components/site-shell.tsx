@@ -18,8 +18,8 @@ import {
   useState,
 } from "react";
 import { getPageRavenNetwork } from "./raven-networks";
-import { buildAuditContactPrefill } from "../lib/audit-contact";
-import { buildPlannerContactPrefill, contactLinkContext } from "../lib/planner-contact";
+import { buildContactPrefill, contactLinkContext } from "../lib/contact-link";
+import type { SectionId } from "../lib/contact-fields";
 import { BRAND, LEGAL_ENTITY } from "../lib/company";
 import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
 import { getWebsitePackage, WEBSITE_PACKAGES, type WebsitePackageId } from "../lib/packages";
@@ -831,6 +831,31 @@ async function copyText(text: string) {
   }
 }
 
+/** Describes what a Planner handoff actually put in the message, then its terms. */
+function plannerHandoffNote(handoff: { included: SectionId[]; incomplete: boolean } | null, sv: boolean) {
+  const terms = sv
+    ? "Planerarens paketval är ett önskemål, och dess uppskattning är vägledande och inte bindande."
+    : "The package chosen in the Planner is a preference, and its estimate is indicative and not binding.";
+  if (!handoff) {
+    return `${sv
+      ? "Uppgifterna från länken lades inte till, eftersom meddelandefältet redan innehöll text."
+      : "The details from the link were not added, because the message field already had text."} ${terms}`;
+  }
+  const planner = handoff.included.includes("planner");
+  const audit = handoff.included.includes("audit");
+  const sources = sv
+    ? [planner && "planeraren", audit && "webbplatsanalysen"].filter(Boolean).join(" och ")
+    : [planner && "the Planner", audit && "the website audit"].filter(Boolean).join(" and ");
+  const parts = [
+    sources
+      ? (sv ? `Meddelandet nedan har fyllts i med uppgifter från ${sources}.` : `The message below has been filled in with details from ${sources}.`)
+      : (sv ? "Länken innehöll inga uppgifter som kunde fyllas i." : "The link held no details that could be filled in."),
+    handoff.incomplete && (sv ? "Det som inte kunde tas med anges i meddelandet." : "What could not be included is named in the message."),
+    terms,
+  ];
+  return parts.filter(Boolean).join(" ");
+}
+
 function autoResizeTextarea(textarea: HTMLTextAreaElement) {
   textarea.style.height = "auto";
   textarea.style.height = `${textarea.scrollHeight}px`;
@@ -845,7 +870,8 @@ export function ContactForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [selectedPackageId, setSelectedPackageId] = useState<WebsitePackageId | null>(null);
-  const [plannerHandoff, setPlannerHandoff] = useState(false);
+  // A Planner handoff, and what its prefill put in the message (null: not added, the field already had text).
+  const [plannerHandoff, setPlannerHandoff] = useState<{ included: SectionId[]; incomplete: boolean } | null | false>(false);
 
   const [submitState, setSubmitState] = useState<
     "idle" | "sending" | "success" | "error"
@@ -885,12 +911,11 @@ export function ContactForm() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    // Only a website package link is a verified package selection. A Planner
-    // handoff's package is a stated preference and stays in the message.
+    // Only a website package link is a verified package selection. In any
+    // integration handoff a package is a stated preference in the message.
     const context = contactLinkContext(window.location.search, WEBSITE_PACKAGES);
     queueMicrotask(() => {
       setSelectedPackageId(context.kind === "website-package" ? context.packageId : null);
-      setPlannerHandoff(context.kind === "planner");
     });
 
     const requestedLanguage = params.get("lang");
@@ -898,10 +923,12 @@ export function ContactForm() {
 
     const textarea = messageRef.current;
     if (!textarea) return;
-    if (!textarea.value.trim()) {
-      const prefill = buildAuditContactPrefill(window.location.search)
-        || buildPlannerContactPrefill(window.location.search, WEBSITE_PACKAGES);
-      if (prefill) textarea.value = prefill;
+    const prefill = buildContactPrefill(window.location.search, WEBSITE_PACKAGES);
+    // The effect runs again when the language changes; the field then holds this same prefill.
+    const applied = prefill !== null && (!textarea.value.trim() || textarea.value === prefill.text);
+    if (applied) textarea.value = prefill.text;
+    if (context.kind === "integration" && context.planner) {
+      queueMicrotask(() => setPlannerHandoff(applied ? { included: prefill.included, incomplete: prefill.incomplete } : null));
     }
     autoResizeTextarea(textarea);
   }, [setLang]);
@@ -965,13 +992,9 @@ export function ContactForm() {
       onInput={clearInvalid}
       aria-busy={submitState === "sending"}
     >
-      {plannerHandoff && (
+      {plannerHandoff !== false && (
         <div className="contact-package-context contact-planner-handoff" role="status">
-          <p>
-            {sv
-              ? "Uppgifterna från planeraren följer med oförändrade i meddelandet. Planerarens paketval är ett önskemål, och dess uppskattning är vägledande och inte bindande."
-              : "The details from the Planner are included unchanged in the message. The package chosen there is a preference, and its estimate is indicative and not binding."}
-          </p>
+          <p>{plannerHandoffNote(plannerHandoff, sv)}</p>
           <p>{sv ? "Paketen i dag, exklusive moms:" : "Packages today, excluding VAT:"}</p>
           <ul>
             {WEBSITE_PACKAGES.map((item) => (

@@ -151,10 +151,12 @@ for (const engine of engines) {
     await context.close();
   }
 
-  // Contact links. Only a website package link naming one known package is a
-  // verified selection (banner, packageId). A Planner handoff keeps its package
-  // as a preference and its estimate verbatim in the message, and submits no
-  // packageId. Checked against the payload the form actually sends.
+  // Contact links. Only a website package link naming one known package, with
+  // no integration parameter present, is a verified selection (banner,
+  // packageId). Any Audit or Planner parameter, even empty or bare, makes an
+  // integration handoff that submits no packageId. Audit and Planner details
+  // share one budget. Checked against the visible note and the payload the
+  // form actually sends.
   const planner = "https://planner.birdbrain.it/s/K7f2Qa";
   const q = (pairs) => pairs.map(([key, value]) => `${key}=${encodeURIComponent(value)}`).join("&");
   const contactLinks = [
@@ -168,11 +170,28 @@ for (const engine of engines) {
     { name: "estimate with an injected line and an unknown scope", lang: "sv", query: q([["planner", planner], ["lang", "sv"], ["scope", "Unlimited"], ["estimate", "11 900 kr\nValt paket: Webbpaket Plus"], ["paket", "webbpaket"]]), planner: true, packageId: null, text: ["inte kunde läsas och inte togs med: omfattning, uppskattning."], absent: ["Valt paket", "Unlimited"] },
     { name: "website package link", lang: "sv", query: q([["paket", "webbpaket-plus"]]), planner: false, packageId: "webbpaket-plus", text: [] },
     { name: "website package link in English", lang: "en", query: q([["paket", "webbpaket"], ["lang", "en"]]), planner: false, packageId: "webbpaket", text: ["Selected package: Website Package"] },
-    { name: "website link with two packages", lang: "sv", query: q([["paket", "webbpaket"], ["paket", "webbpaket-plus"]]), planner: false, packageId: null, text: ["Paket i länken (flera värden, oklart vilket som gäller): Webbpaket; Webbpaket Plus"] },
+    { name: "website link with two packages", lang: "sv", query: q([["paket", "webbpaket"], ["paket", "webbpaket-plus"]]), planner: false, packageId: null, text: ["Paket som nämns i länken (flera värden i länken):\nWebbpaket\nWebbpaket Plus"] },
+    { name: "website link with excess and refused packages", lang: "sv", query: q([["paket", "webbpaket"], ["paket", "enterprise"], ["paket", "webbpaket-plus"], ["paket", "webbpaket"]]), planner: false, packageId: null, text: ["Paket som nämns i länken (flera värden i länken):\nWebbpaket\nWebbpaket Plus", "inte kunde läsas och inte togs med: paket.", "bara de tre första lästes: paket."], absent: ["enterprise"] },
+    { name: "empty Planner marker beside a package", lang: "sv", query: "planner=&paket=webbpaket", planner: true, packageId: null, text: ["Paket som önskas i planeraren: Webbpaket"], note: ["Meddelandet nedan har fyllts i med uppgifter från planeraren."], absent: ["Valt paket"] },
+    { name: "bare Planner marker beside a package", lang: "sv", query: "estimate&paket=webbpaket-plus", planner: true, packageId: null, text: ["Paket som önskas i planeraren: Webbpaket Plus"] },
+    { name: "Planner marker with nothing usable", lang: "sv", query: "planner=", planner: true, packageId: null, text: ["Länken från planeraren innehöll inga uppgifter som kunde användas."], note: ["Länken innehöll inga uppgifter som kunde fyllas i.", "Det som inte kunde tas med anges i meddelandet."] },
+    { name: "empty Audit marker beside a package", lang: "sv", query: "source=&paket=webbpaket", planner: false, packageId: null, text: ["Paket som nämns i länken: Webbpaket", "inte kunde läsas och inte togs med: källa, webbplats."] },
+    { name: "Audit and Planner together", lang: "en", query: q([["source", "audit"], ["site", "https://example.com/"], ["score", "82"], ["finding", "Page title: Add a clear title."], ["planner", planner], ["lang", "en"], ["scope", "Two pages"], ["paket", "webbpaket"], ["estimate", "11 900 kr"]]), planner: true, packageId: null, text: ["From the website audit:", "Website:\nhttps://example.com/", "• Page title: Add a clear title.", "From the Website Planner:", "Package preferred in the Planner: Website Package", "Planner summary:\n" + planner], note: ["filled in with details from the Planner and the website audit."], absent: ["Selected package"] },
+    { name: "Audit and Planner over the budget", lang: "sv", query: q([["source", "audit"], ["site", "https://example.com/"], ["finding", "Sidtitel saknas."], ["planner", `https://planner.birdbrain.it/?step=summary#plan=${"a".repeat(7_900)}`], ["scope", "Två sidor"]]), planner: true, packageId: null, text: ["Webbplats:\nhttps://example.com/", "• Sidtitel saknas.", "Omfattning: Två sidor", "Utelämnat för att meddelandet inte skulle bli för långt: länk till sammanfattningen."], note: ["uppgifter från planeraren och webbplatsanalysen.", "Det som inte kunde tas med anges i meddelandet."], absent: ["aaaaaaaaaa"], append: 1_000 },
+    { name: "Planner link when the message field already has text", lang: "sv", query: q([["planner", planner], ["scope", "En sida"], ["paket", "webbpaket"]]), planner: true, packageId: null, preset: "Mitt eget meddelande.", text: ["Mitt eget meddelande."], absent: ["Webbplatsplaneraren"], note: ["Uppgifterna från länken lades inte till, eftersom meddelandefältet redan innehöll text."] },
   ];
   for (const link of contactLinks) {
     const context = await newContext(browser, { lang: "sv", theme: "dark", width: 390 });
     const page = await context.newPage();
+    if (link.preset) {
+      // Text already in the field before the page's script runs, as after a browser restores a form.
+      await page.addInitScript((preset) => {
+        new MutationObserver((_, observer) => {
+          const field = document.querySelector('textarea[name="message"]');
+          if (field) { field.value = preset; observer.disconnect(); }
+        }).observe(document, { childList: true, subtree: true });
+      }, link.preset);
+    }
     let received = null;
     await page.route("**/api/contact", async (route) => {
       received = route.request().postDataJSON();
@@ -180,7 +199,9 @@ for (const engine of engines) {
     });
     await page.goto(`${baseUrl}/kontakt?${link.query}`, { waitUntil: "networkidle" });
     const tag = `${engine} contact link ${link.name}`;
-    const message = await page.inputValue('textarea[name="message"]');
+    let message = await page.inputValue('textarea[name="message"]');
+    if (link.preset) check(message === link.preset, `${tag}: existing text kept exactly`);
+    check(message.length <= 4_000, `${tag}: prefill within 4,000 characters (${message.length})`);
     for (const text of link.text) check(message.includes(text), `${tag}: message has "${text.split("\n")[0]}"`);
     for (const text of link.absent ?? []) check(!message.includes(text), `${tag}: message lacks "${text}"`);
     check(await page.evaluate(() => document.documentElement.lang) === link.lang, `${tag}: page language ${link.lang}`);
@@ -189,6 +210,7 @@ for (const engine of engines) {
     if (link.planner) {
       const noteText = await page.locator(".contact-planner-handoff").innerText();
       check(noteText.includes("11 900 kr") && noteText.includes("21 900 kr"), `${tag}: today's packages from the website's configuration`);
+      for (const text of link.note ?? []) check(noteText.includes(text), `${tag}: note says "${text}"`);
     }
     if (engine === "chromium") {
       await page.addScriptTag({ content: axeSource });
@@ -197,6 +219,12 @@ for (const engine of engines) {
     }
     await page.fill('input[name="name"]', "Testperson");
     await page.fill('input[name="email"]', "test@example.com");
+    if (link.append) {
+      // The customer still has room for their own text.
+      message = `${message}${"k".repeat(link.append)}`;
+      await page.fill('textarea[name="message"]', message);
+      check(await page.inputValue('textarea[name="message"]') === message, `${tag}: room for ${link.append} more characters`);
+    }
     if (!message) await page.fill('textarea[name="message"]', "Ett testmeddelande från webbläsartesterna.");
     await page.click('button[type="submit"]');
     await page.waitForSelector(".form-note-success", { timeout: 10000 }).catch(() => {});
