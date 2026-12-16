@@ -1,5 +1,31 @@
+/**
+ * Contact links from the Website Planner and from the website's own package
+ * pages.
+ *
+ * The contract is deliberately conservative:
+ * - A website package link (`?paket=<id>` and nothing from the Planner) is a
+ *   verified selection of a package on sale now, when it names exactly one
+ *   known package.
+ * - A Planner handoff is never a verified package selection. Planner links
+ *   carry no version, so the website cannot tell which offer a plan used.
+ *   The package becomes the customer's stated preference, and the estimate
+ *   is copied exactly as sent and labelled indicative and not binding. No
+ *   amount in it is read, converted or compared.
+ * - Every field is read with all its values. A repeated field is ambiguous
+ *   and all its recognised values are shown under that label. A value that
+ *   fails validation is not shown; the field is named in the message instead.
+ * - Today's prices and page counts are shown only from the website's own
+ *   package configuration, beside the form, never mixed into the message.
+ *
+ * A structured, versioned handoff belongs to the Planner's own campaign.
+ */
+
 const MAX_REFERENCE_LENGTH = 8_192;
 const MAX_FIELD_LENGTH = 180;
+/** At most this many values of one field are read; more makes it unreadable. */
+const MAX_VALUES_PER_FIELD = 3;
+/** The prefill stays well under the form's 5,000-character message limit. */
+const PREFILL_BUDGET = 4_000;
 
 const ALLOWED_WEBSITE_TYPES = new Set([
   "Portfolio", "Företagswebbplats", "Business website", "Restaurang eller café", "Restaurant or café",
@@ -17,29 +43,16 @@ const ALLOWED_DIRECTIONS = new Set([
   "Rent & minimalistiskt", "Clean & minimal", "Modigt & modernt", "Bold & modern",
   "Varmt & redaktionellt", "Warm & editorial",
 ]);
-/** Highest page count each scope label covers. */
-const SCOPE_MAX_PAGES: Record<string, number> = {
-  "En sida": 1, "One page": 1, "Två sidor": 2, "Two pages": 2,
-  "3–5 sidor": 5, "3–5 pages": 5, "Upp till 5 sidor": 5, "Up to 5 pages": 5,
-  "6–10 sidor": 10, "6–10 pages": 10, "11–20 sidor": 20, "11–20 pages": 20,
-  "20+ sidor": Number.POSITIVE_INFINITY, "20+ pages": Number.POSITIVE_INFINITY,
-};
-/** The scope label from before December 2026; the current Planner still sends it for saved plans. */
-const LEGACY_SCOPES = new Set(["Upp till 5 sidor", "Up to 5 pages"]);
-const VAT_MULTIPLIER = 1.25;
-
-/** What the contact page needs to know about the packages on sale now. */
-export type CurrentPackageTerms = { id: string; maxPages: number; priceExVatValue: number };
-
-const ALLOWED_PACKAGES = {
-  webbpaket: { sv: "Webbpaket", en: "Website Package" },
-  "webbpaket-plus": { sv: "Webbpaket Plus", en: "Website Package Plus" },
-} as const;
-
+/**
+ * A value shown exactly as sent, or null. Values with line breaks, control
+ * characters or bidirectional overrides are refused rather than cleaned up,
+ * so a value can never add lines or disguise itself in the message.
+ */
 function safeDisplayValue(value: string | null): string | null {
   if (!value) return null;
-  const normalized = value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim();
-  return normalized && normalized.length <= MAX_FIELD_LENGTH ? normalized : null;
+  if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(value)) return null;
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= MAX_FIELD_LENGTH ? trimmed : null;
 }
 
 function allowedDisplayValue(value: string | null, allowed: ReadonlySet<string>): string | null {
@@ -65,91 +78,134 @@ export function validatePlannerSummaryUrl(value: string | null): string | null {
   }
 }
 
-/** Whole kronor amounts in an estimate, whatever the digit grouping. */
-function amountsIn(text: string): number[] {
-  return (text.match(/\d{1,3}(?:[ \u00a0\u202f,.]\d{3})+|\d+/g) ?? []).map((part) => Number(part.replace(/\D/g, "")));
+type Locale = "sv" | "en";
+type Localized = { sv: string; en: string };
+/** What the contact page needs from the website's package configuration. */
+export type PackageNames<Id extends string = string> = { id: Id; name: Localized };
+
+const PLANNER_FIELDS = ["planner", "type", "scope", "direction", "estimate"] as const;
+type FieldName = (typeof PLANNER_FIELDS)[number] | "paket";
+
+const LABELS: Record<FieldName, Localized> = {
+  type: { sv: "Webbplatstyp", en: "Website type" },
+  scope: { sv: "Omfattning", en: "Scope" },
+  direction: { sv: "Visuell riktning", en: "Design direction" },
+  paket: { sv: "Paket som önskas i planeraren", en: "Package preferred in the Planner" },
+  estimate: { sv: "Uppskattning från planeraren (vägledande, inte bindande)", en: "Planner estimate (indicative, not binding)" },
+  planner: { sv: "Delbar sammanfattning", en: "Planner summary" },
+};
+const FIELD_NAMES: Record<FieldName, Localized> = {
+  type: { sv: "webbplatstyp", en: "website type" },
+  scope: { sv: "omfattning", en: "scope" },
+  direction: { sv: "visuell riktning", en: "design direction" },
+  paket: { sv: "paket", en: "package" },
+  estimate: { sv: "uppskattning", en: "estimate" },
+  planner: { sv: "länk till sammanfattningen", en: "summary link" },
+};
+
+type FieldReading = { values: string[]; ambiguous: boolean; unreadable: boolean };
+
+/** All values of one field, validated. Never more than MAX_VALUES_PER_FIELD. */
+function readField(params: URLSearchParams, name: FieldName, parse: (value: string) => string | null): FieldReading {
+  // An empty value is a missing value, not an unreadable one.
+  const raw = params.getAll(name).filter((value) => value.trim() !== "");
+  const parsed = raw.slice(0, MAX_VALUES_PER_FIELD).map(parse);
+  const values = [...new Set(parsed.filter((value): value is string => value !== null))];
+  return {
+    values,
+    ambiguous: raw.length > 1,
+    unreadable: raw.length > MAX_VALUES_PER_FIELD || parsed.some((value) => value === null),
+  };
 }
+
+function hasPlannerData(params: URLSearchParams) {
+  return PLANNER_FIELDS.some((name) => params.getAll(name).some((value) => value.trim() !== ""));
+}
+
+export type ContactLinkContext<Id extends string = string> =
+  | { kind: "none" }
+  | { kind: "website-package"; packageId: Id }
+  | { kind: "planner" };
 
 /**
- * Whether a Planner handoff's package choice can be confirmed against the
- * packages on sale now.
- *
- * Planner links carry no version, and the current Planner still sends the
- * legacy "Up to 5 pages" label for plans saved before December 2026, so the
- * scope label alone says nothing about which offer a plan used. The selected
- * package's price does: a package choice is confirmed only when the estimate
- * names today's price for that package (excluding or including VAT) and no
- * other amount, and the scope does not exceed the package's page limit.
- * A package choice with a missing, unreadable or different estimate is
- * "unverified": it is kept exactly as submitted, labelled, and never sent as
- * a current package selection. Without a package there is no fixed price to
- * compare; the estimate is passed on as the Planner's estimate.
+ * What a contact link is. Only a website package link naming exactly one
+ * known package yields a verified package selection.
  */
-export function plannerHandoffStatus(search: string, packages: readonly CurrentPackageTerms[]): "none" | "current" | "unverified" {
+export function contactLinkContext<Id extends string>(search: string, packages: readonly PackageNames<Id>[]): ContactLinkContext<Id> {
   const params = new URLSearchParams(search);
-  // Only Planner data makes a handoff; a package link with just a language is a website link.
-  if (!["planner", "estimate", "scope", "type", "direction"].some((name) => params.has(name))) return "none";
-  const packageId = params.get("paket");
-  if (!packageId) return "current";
-  const selected = packages.find((item) => item.id === packageId);
-  if (!selected) return "current"; // Unknown package ids are dropped, never shown or sent.
-  const scope = allowedDisplayValue(params.get("scope"), ALLOWED_SCOPES);
-  // The legacy scope's page count is unknown (1–5); the Planner asks the customer to confirm it.
-  if (scope && !LEGACY_SCOPES.has(scope) && SCOPE_MAX_PAGES[scope] > selected.maxPages) return "unverified";
-  const estimate = safeDisplayValue(params.get("estimate"));
-  const amounts = estimate ? amountsIn(estimate) : [];
-  const prices = [selected.priceExVatValue, Math.round(selected.priceExVatValue * VAT_MULTIPLIER)];
-  if (!amounts.length || !amounts.every((amount) => prices.includes(amount))) return "unverified";
-  return "current";
+  if (hasPlannerData(params)) return { kind: "planner" };
+  const requested = params.getAll("paket");
+  const selected = requested.length === 1 ? packages.find((item) => item.id === requested[0]) : undefined;
+  return selected ? { kind: "website-package", packageId: selected.id } : { kind: "none" };
 }
 
-function hasPlannerContext(params: URLSearchParams) {
-  return params.has("planner") || ["type", "scope", "direction", "estimate", "lang"].some((name) => params.has(name));
-}
-
-export function buildPlannerContactPrefill(search: string, packages: readonly CurrentPackageTerms[], currentValue = ""): string {
+export function buildPlannerContactPrefill(search: string, packages: readonly PackageNames[], currentValue = ""): string {
   if (currentValue.trim()) return currentValue;
 
   const params = new URLSearchParams(search);
-  const unverified = plannerHandoffStatus(search, packages) === "unverified";
-  const plannerUrl = validatePlannerSummaryUrl(params.get("planner"));
+  const locale: Locale = params.get("lang") === "en" ? "en" : "sv";
+  const planner = hasPlannerData(params);
+  const packageName = (id: string) => packages.find((item) => item.id === id)?.name[locale] ?? null;
+  const readings: Record<FieldName, FieldReading> = {
+    type: readField(params, "type", (value) => allowedDisplayValue(value, ALLOWED_WEBSITE_TYPES)),
+    scope: readField(params, "scope", (value) => allowedDisplayValue(value, ALLOWED_SCOPES)),
+    direction: readField(params, "direction", (value) => allowedDisplayValue(value, ALLOWED_DIRECTIONS)),
+    paket: readField(params, "paket", packageName),
+    estimate: readField(params, "estimate", safeDisplayValue),
+    planner: readField(params, "planner", validatePlannerSummaryUrl),
+  };
 
-  const locale = params.get("lang") === "en" ? "en" : "sv";
-  const websiteType = allowedDisplayValue(params.get("type"), ALLOWED_WEBSITE_TYPES);
-  const scope = allowedDisplayValue(params.get("scope"), ALLOWED_SCOPES);
-  const direction = allowedDisplayValue(params.get("direction"), ALLOWED_DIRECTIONS);
-  const estimate = safeDisplayValue(params.get("estimate"));
-  const packageId = params.get("paket");
-  const selectedPackage = packageId && Object.hasOwn(ALLOWED_PACKAGES, packageId)
-    ? ALLOWED_PACKAGES[packageId as keyof typeof ALLOWED_PACKAGES]
-    : null;
-  if (!hasPlannerContext(params) || (!plannerUrl && !websiteType && !scope && !direction && !estimate && !selectedPackage)) return currentValue;
-
-  const lines = locale === "sv"
-    ? ["Hej!", "", "Jag har fyllt i Webbplatsplaneraren och vill gärna diskutera det här projektet.", ""]
-    : ["Hello!", "", "I completed the Website Planner and would like to discuss this project.", ""];
-  if (unverified) {
-    lines.push(locale === "sv"
-      ? "Paketvalet i planen stämmer inte med dagens paket, till exempel för att planen gjordes i en tidigare version av planeraren. Uppgifterna nedan är oförändrade från planen, och uppskattningen är inte bindande."
-      : "The package choice in this plan does not match today's packages, for example because it was made in an earlier version of the Planner. The details below are unchanged from the plan, and the estimate is not binding.", "");
+  const website = contactLinkContext(search, packages);
+  if (!planner) {
+    // A website link: only a language hint (kept from earlier releases) or a
+    // repeated package needs words in the message.
+    if (website.kind === "website-package" && params.has("lang")) {
+      return compose(locale, [`${locale === "sv" ? "Valt paket" : "Selected package"}: ${packageName(website.packageId)}`]);
+    }
+    if (readings.paket.ambiguous && readings.paket.values.length) {
+      const label = locale === "sv" ? "Paket i länken (flera värden, oklart vilket som gäller)" : "Package in the link (several values, unclear which applies)";
+      return compose(locale, [`${label}: ${readings.paket.values.join("; ")}`], false);
+    }
+    return currentValue;
   }
 
-  if (websiteType) lines.push(`${locale === "sv" ? "Webbplatstyp" : "Website type"}: ${websiteType}`);
-  if (scope) lines.push(`${locale === "sv" ? "Omfattning" : "Scope"}: ${scope}`);
-  if (direction) lines.push(`${locale === "sv" ? "Visuell riktning" : "Design direction"}: ${direction}`);
-  if (selectedPackage) {
-    const label = unverified
-      ? (locale === "sv" ? "Paket valt i planeraren (stämmer inte med dagens paket)" : "Package chosen in the Planner (does not match today's packages)")
-      : (locale === "sv" ? "Valt paket" : "Selected package");
-    lines.push(`${label}: ${selectedPackage[locale]}`);
-  }
-  if (estimate) {
-    const label = unverified
-      ? (locale === "sv" ? "Uppskattning från planeraren, inte bindande" : "Planner estimate, not binding")
-      : (locale === "sv" ? "Uppskattad projektkostnad" : "Estimated project cost");
-    lines.push("", `${label}:`, estimate);
-  }
-  if (plannerUrl) lines.push("", `${locale === "sv" ? "Delbar sammanfattning" : "Planner summary"}:`, plannerUrl);
-  lines.push("", `${locale === "sv" ? "Övrig information" : "Additional information"}:`, "");
+  const render = (omitSummary: boolean) => {
+    const lines: string[] = [];
+    const omitted: FieldName[] = [];
+    for (const name of ["type", "scope", "direction", "paket", "estimate", "planner"] as const) {
+      const reading = readings[name];
+      const dropped = name === "planner" && omitSummary;
+      if (reading.unreadable || (dropped && reading.values.length)) omitted.push(name);
+      if (dropped || !reading.values.length) continue;
+      const label = reading.ambiguous
+        ? `${LABELS[name][locale]} (${locale === "sv" ? "flera värden i länken" : "several values in the link"})`
+        : LABELS[name][locale];
+      const block = name === "estimate" || name === "planner" || reading.values.length > 1;
+      if (block) lines.push("", `${label}:`, ...reading.values);
+      else lines.push(`${label}: ${reading.values[0]}`);
+    }
+    if (omitted.length) {
+      const names = omitted.map((name) => FIELD_NAMES[name][locale]).join(", ");
+      lines.push("", locale === "sv"
+        ? `Uppgifter från planeraren som inte kunde läsas och inte togs med: ${names}.`
+        : `Planner details that could not be read and were left out: ${names}.`);
+    }
+    return lines;
+  };
+
+  let lines = render(false);
+  if (compose(locale, lines).length > PREFILL_BUDGET) lines = render(true);
+  if (!lines.length) return currentValue;
+  return compose(locale, lines);
+}
+
+function compose(locale: Locale, body: string[], fromPlanner = true) {
+  const intro = !fromPlanner
+    ? [locale === "sv" ? "Hej!" : "Hello!", ""]
+    : locale === "sv"
+      ? ["Hej!", "", "Jag har fyllt i Webbplatsplaneraren och vill gärna diskutera det här projektet.", ""]
+      : ["Hello!", "", "I completed the Website Planner and would like to discuss this project.", ""];
+  const lines = [...intro, ...(body[0] === "" ? body.slice(1) : body)];
+  lines.push("", locale === "sv" ? "Övrig information:" : "Additional information:", "");
   return lines.join("\n");
 }

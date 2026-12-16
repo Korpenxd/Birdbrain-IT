@@ -19,7 +19,7 @@ import {
 } from "react";
 import { getPageRavenNetwork } from "./raven-networks";
 import { buildAuditContactPrefill } from "../lib/audit-contact";
-import { buildPlannerContactPrefill, plannerHandoffStatus } from "../lib/planner-contact";
+import { buildPlannerContactPrefill, contactLinkContext } from "../lib/planner-contact";
 import { BRAND, LEGAL_ENTITY } from "../lib/company";
 import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
 import { getWebsitePackage, WEBSITE_PACKAGES, type WebsitePackageId } from "../lib/packages";
@@ -845,7 +845,7 @@ export function ContactForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const [selectedPackageId, setSelectedPackageId] = useState<WebsitePackageId | null>(null);
-  const [unverifiedPlan, setUnverifiedPlan] = useState(false);
+  const [plannerHandoff, setPlannerHandoff] = useState(false);
 
   const [submitState, setSubmitState] = useState<
     "idle" | "sending" | "success" | "error"
@@ -885,13 +885,12 @@ export function ContactForm() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const selectedPackage = getWebsitePackage(params.get("paket"));
-    // A Planner package choice that cannot be confirmed against today's
-    // packages stays in the message, but never becomes a package selection.
-    const unverified = plannerHandoffStatus(window.location.search, WEBSITE_PACKAGES) === "unverified";
+    // Only a website package link is a verified package selection. A Planner
+    // handoff's package is a stated preference and stays in the message.
+    const context = contactLinkContext(window.location.search, WEBSITE_PACKAGES);
     queueMicrotask(() => {
-      setSelectedPackageId(unverified ? null : selectedPackage?.id ?? null);
-      setUnverifiedPlan(unverified);
+      setSelectedPackageId(context.kind === "website-package" ? context.packageId : null);
+      setPlannerHandoff(context.kind === "planner");
     });
 
     const requestedLanguage = params.get("lang");
@@ -966,12 +965,12 @@ export function ContactForm() {
       onInput={clearInvalid}
       aria-busy={submitState === "sending"}
     >
-      {unverifiedPlan && (
-        <div className="contact-package-context contact-unverified-plan" role="status">
+      {plannerHandoff && (
+        <div className="contact-package-context contact-planner-handoff" role="status">
           <p>
             {sv
-              ? "Paketvalet i din plan stämmer inte med dagens paket, till exempel för att planen gjordes i en tidigare version av planeraren. Planen följer med oförändrad i meddelandet, och dess uppskattning är inte bindande."
-              : "The package choice in your plan does not match today's packages, for example because the plan was made in an earlier version of the Planner. The plan is included unchanged in the message, and its estimate is not binding."}
+              ? "Uppgifterna från planeraren följer med oförändrade i meddelandet. Planerarens paketval är ett önskemål, och dess uppskattning är vägledande och inte bindande."
+              : "The details from the Planner are included unchanged in the message. The package chosen there is a preference, and its estimate is indicative and not binding."}
           </p>
           <p>{sv ? "Paketen i dag, exklusive moms:" : "Packages today, excluding VAT:"}</p>
           <ul>
