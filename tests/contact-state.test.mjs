@@ -148,3 +148,21 @@ test("near the message limit an import that does not fit is refused, not truncat
   assert.equal(refused, tooLong);
   assert.equal(refused.draft, full);
 });
+
+test("a deletion is remembered within the current draft only, not in a later enquiry", () => {
+  const states = run(
+    nav(PLANNER), edit(""), edit("Jag skriver hellre själv om projektet."), nav(""), nav(PLANNER),
+    { type: "sent" }, nav(""), nav(PLANNER),
+  );
+  const [, , , , sameDraft, , , nextEnquiry] = states;
+  // Same draft: the deleted details stay out and are not offered again.
+  assert.equal(sameDraft.draft, "Jag skriver hellre själv om projektet.");
+  assert.equal(sameDraft.pending, null);
+  // After sending, the next enquiry starts fresh: the link imports again.
+  assert.equal(nextEnquiry.owner, "import");
+  assert.match(nextEnquiry.draft, /Omfattning: Två sidor/);
+  assert.equal(handoffNotice(nextEnquiry).kind, "filled");
+  // A new page load is a new draft too.
+  const [fresh] = run(nav(PLANNER));
+  assert.equal(fresh.owner, "import");
+});

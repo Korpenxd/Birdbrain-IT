@@ -32,8 +32,22 @@ type Language = "sv" | "en";
 type Theme = "light" | "dark";
 type LanguageContextValue = {
   lang: Language;
+  /** An explicit choice by the visitor (the language toggle). */
   setLang: (language: Language) => void;
+  /** A language suggested by a link (`?lang=`). Ignored once the visitor has chosen a language in this tab. */
+  applyLanguageHint: (language: Language) => void;
 };
+
+/** Marks, for this browser tab only, that the visitor chose the language. */
+const LANGUAGE_CHOSEN_KEY = "birdbrain-language-chosen";
+
+function languageChosenInThisTab() {
+  try {
+    return window.sessionStorage.getItem(LANGUAGE_CHOSEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 const LanguageContext = createContext<LanguageContextValue | null>(null);
 
@@ -100,6 +114,17 @@ export function SiteShell({ children }: { children: ReactNode }) {
     () => ({
       lang,
       setLang: (language: Language) => {
+        setLang(language);
+        window.localStorage.setItem("birdbrain-language", language);
+        document.documentElement.lang = language;
+        try {
+          window.sessionStorage.setItem(LANGUAGE_CHOSEN_KEY, "1");
+        } catch {
+          // Without session storage the choice still applies; only later link hints may override it.
+        }
+      },
+      applyLanguageHint: (language: Language) => {
+        if (languageChosenInThisTab()) return;
         setLang(language);
         window.localStorage.setItem("birdbrain-language", language);
         document.documentElement.lang = language;
@@ -870,7 +895,7 @@ function autoResizeTextarea(textarea: HTMLTextAreaElement) {
 type ContactField = "name" | "email" | "message";
 
 export function ContactForm() {
-  const { lang, setLang } = useLanguage();
+  const { lang, applyLanguageHint } = useLanguage();
   const sv = lang === "sv";
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -917,15 +942,16 @@ export function ContactForm() {
     ? <span className="field-error" id={`contact-${name}-error`}>{fieldErrors[name]}</span>
     : null;
 
-  // A URL `lang` is a preference for that navigation only: applied when the
-  // URL changes, never again on later renders, so the language toggle wins.
-  const setLangRef = useRef(setLang);
+  // A URL `lang` is a hint, applied when the URL changes and never again on
+  // later renders. Once the visitor has chosen a language in this tab, hints
+  // are ignored, also on back and forward.
+  const applyHintRef = useRef(applyLanguageHint);
   useEffect(() => {
-    setLangRef.current = setLang;
-  }, [setLang]);
+    applyHintRef.current = applyLanguageHint;
+  }, [applyLanguageHint]);
   const handleSearch = useCallback((search: string) => {
     const requestedLanguage = new URLSearchParams(search).get("lang");
-    if (requestedLanguage === "sv" || requestedLanguage === "en") setLangRef.current(requestedLanguage);
+    if (requestedLanguage === "sv" || requestedLanguage === "en") applyHintRef.current(requestedLanguage);
     dispatch({ type: "navigate", search, packages: WEBSITE_PACKAGES, restoredDraft: messageRef.current?.value ?? "" });
   }, []);
 

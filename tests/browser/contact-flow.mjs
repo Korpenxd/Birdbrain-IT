@@ -177,6 +177,57 @@ const sequences = {
     check(state.banner.join() === "Webbpaket", `${tag}: selection kept`);
     await go(page, "?paket=webbpaket-plus");
     check((await observe(page)).htmlLang === "sv", `${tag}: a later link without a hint keeps the choice`);
+    await go(page, "?paket=webbpaket&lang=en");
+    check((await observe(page)).htmlLang === "sv", `${tag}: a later English hint is ignored after a choice`);
+    await page.goBack();
+    await ready(page);
+    await page.goBack();
+    await ready(page);
+    let after = await observe(page);
+    check(after.htmlLang === "sv" && after.heading.startsWith("Berätta"), `${tag}: back to the original lang=en link keeps the choice`);
+    await page.goForward();
+    await ready(page);
+    await page.goForward();
+    await ready(page);
+    check((await observe(page)).htmlLang === "sv", `${tag}: forward to a hinted link keeps the choice`);
+    await page.reload();
+    await ready(page);
+    after = await observe(page);
+    check(after.htmlLang === "sv" && !after.toggleEnglish && after.banner.join() === "Webbpaket", `${tag}: a reload in the same tab keeps the choice`);
+  },
+  async "URL hints decide while no language has been chosen"(page, tag) {
+    check((await observe(page)).htmlLang === "en", `${tag}: English from the hint`);
+    await go(page, "?paket=webbpaket-plus&lang=sv");
+    let state = await observe(page);
+    check(state.htmlLang === "sv" && state.heading.startsWith("Berätta"), `${tag}: Swedish from the next hint`);
+    await page.goBack();
+    await ready(page);
+    state = await observe(page);
+    check(state.htmlLang === "en" && state.banner.join() === "Website Package", `${tag}: back applies the English hint again`);
+    await page.goForward();
+    await ready(page);
+    check((await observe(page)).htmlLang === "sv", `${tag}: forward applies the Swedish hint again`);
+  },
+  async "deleted import stays out of this draft, returns in the next enquiry"(page, tag) {
+    const own = "Jag skriver hellre själv om projektet.";
+    await page.fill('textarea[name="message"]', own);
+    await go(page, "");
+    await go(page, PLANNER);
+    let state = await observe(page);
+    check(state.message === own && state.addButton === 0, `${tag}: within the draft the deleted details stay out`);
+    const { payload } = await submit(page);
+    check(payload?.message === own && payload?.packageId === null, `${tag}: submits the customer's text`);
+    await go(page, "");
+    await go(page, PLANNER);
+    state = await observe(page);
+    check(state.message.includes("Omfattning: Två sidor") && state.note?.includes("har fyllts i med uppgifter från planeraren"), `${tag}: the next enquiry imports again`);
+  },
+  async "deleted import returns after a reload"(page, tag) {
+    await page.fill('textarea[name="message"]', "");
+    await page.reload();
+    await ready(page);
+    const state = await observe(page);
+    check(state.message.includes("Omfattning: Två sidor"), `${tag}: a new page load is a new draft`);
   },
   async "language change after customer edits"(page, tag) {
     await page.fill('textarea[name="message"]', "Mitt eget meddelande i stället.");
@@ -250,6 +301,9 @@ const starts = {
   "package link → header link → back → forward": "?paket=webbpaket",
   "Swedish → English → Swedish after an import": PLANNER,
   "explicit language choice wins over the URL hint": "?paket=webbpaket&lang=en",
+  "URL hints decide while no language has been chosen": "?paket=webbpaket&lang=en",
+  "deleted import stays out of this draft, returns in the next enquiry": PLANNER,
+  "deleted import returns after a reload": PLANNER,
   "language change after customer edits": PLANNER,
   "existing draft, then a handoff": "",
   "customer deletes imported content": PLANNER,
