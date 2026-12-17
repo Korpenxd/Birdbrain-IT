@@ -29,7 +29,7 @@ const CATEGORY_LABELS: Record<(typeof CATEGORY_PARAMS)[number], Localized> = {
 function safeScore(value: string): string | null {
   if (!/^\d{1,3}$/.test(value)) return null;
   const score = Number(value);
-  return score >= 0 && score <= 100 ? `${score}/100` : null;
+  return score >= 0 && score <= 100 ? String(score) : null;
 }
 
 function safeFinding(value: string): string | null {
@@ -73,53 +73,71 @@ export function hasAuditParameters(params: URLSearchParams) {
   return AUDIT_FIELDS.some((name) => params.has(name));
 }
 
-/**
- * What an Audit handoff contributes to the message. The details are used only
- * when the link names the Audit as its one source and one public website;
- * otherwise nothing in it can be tied to an audit, and every field sent is
- * named as unread.
- */
-export function auditHandoffSection(params: URLSearchParams, locale: Locale): HandoffSection {
+/** Validate the Audit envelope and read its known fields without presentation text. */
+export function readAuditHandoff(params: URLSearchParams) {
+  const envelope = (name: "source" | "site", parse: (value: string) => string | null): FieldReading => {
+    const sent = params.getAll(name);
+    const accepted = sent.length === 1 ? parse(sent[0]) : null;
+    return {
+      present: sent.length > 0,
+      values: accepted === null ? [] : [accepted],
+      ambiguous: sent.length > 1,
+      rejected: accepted === null,
+      excess: sent.filter((value) => value.trim() !== "").length > MAX_VALUES_PER_FIELD,
+    };
+  };
+  const source = envelope("source", (value) => value === "audit" ? value : null);
+  const site = envelope("site", validateAuditSite);
+  const valid = !source.rejected && !site.rejected;
+
+  // Without a valid envelope, name every field sent as unread and keep its excess flag.
+  const read = (name: AuditField, parse: (value: string) => string | null) => readField(params, name, valid ? parse : () => null);
+  return {
+    valid,
+    fields: {
+      source, site,
+      score: read("score", safeScore),
+      performance: read("performance", safeScore),
+      seo: read("seo", safeScore),
+      accessibility: read("accessibility", safeScore),
+      technical: read("technical", safeScore),
+      finding: read("finding", safeFinding),
+    },
+  };
+}
+
+/** What a validated Audit handoff contributes to the message. */
+export function auditHandoffSection({ valid, fields }: ReturnType<typeof readAuditHandoff>, locale: Locale): HandoffSection {
   const section = emptySection("audit");
-  const sent = (name: string) => params.getAll(name).some((value) => value.trim() !== "");
-  const sources = params.getAll("source");
-  const sites = params.getAll("site");
-  const site = sites.length === 1 ? validateAuditSite(sites[0]) : null;
-  const sourceValid = sources.length === 1 && sources[0] === "audit";
-  if (!sourceValid || !site) {
-    // Name what was wrong, then every other detail sent, as none of it can be used.
-    for (const name of AUDIT_FIELDS) {
-      const unusable = name === "source" ? !sourceValid : name === "site" ? !site : sent(name);
-      if (unusable) section.rejected.push(NAMES[name]);
-      // The excess disclosure survives the rejection; only the field is named.
-      if (params.getAll(name).filter((value) => value.trim() !== "").length > MAX_VALUES_PER_FIELD) section.excess.push(NAMES[name]);
-    }
+  if (!valid) {
+    for (const name of AUDIT_FIELDS) addField(section, fields[name], NAMES[name], [], 0);
     return section;
   }
 
   const sv = locale === "sv";
-  section.items.push({ name: NAMES.site, lines: [sv ? "Webbplats:" : "Website:", site], dropRank: 5 });
+  addField(section, fields.site, NAMES.site, [sv ? "Webbplats:" : "Website:", fields.site.values[0]], 5);
 
   // Scores: one result entry; a repeated score shows every value it was given.
   const result: string[] = [];
   const scoreReadings: [AuditField, FieldReading][] = [];
-  const score = readField(params, "score", safeScore);
+  const score = fields.score;
   scoreReadings.push(["score", score]);
-  if (score.values.length) result.push(score.ambiguous ? `${score.values.join(", ")} (${sv ? "flera värden i länken" : "several values in the link"})` : score.values[0]);
+  const scoreText = (reading: FieldReading) => reading.values.map((value) => `${value}/100`).join(", ");
+  if (score.values.length) result.push(score.ambiguous ? `${scoreText(score)} (${sv ? "flera värden i länken" : "several values in the link"})` : scoreText(score));
   for (const name of CATEGORY_PARAMS) {
-    const reading = readField(params, name, safeScore);
+    const reading = fields[name];
     scoreReadings.push([name, reading]);
     if (!reading.values.length) continue;
     const label = CATEGORY_LABELS[name][locale];
     result.push(reading.ambiguous
-      ? `${label} (${sv ? "flera värden i länken" : "several values in the link"}): ${reading.values.join(", ")}`
-      : `${label}: ${reading.values[0]}`);
+      ? `${label} (${sv ? "flera värden i länken" : "several values in the link"}): ${scoreText(reading)}`
+      : `${label}: ${scoreText(reading)}`);
   }
   if (result.length) section.items.push({ name: NAMES.result, lines: [sv ? "Auditresultat:" : "Audit result:", ...result], dropRank: 10 });
   for (const [name, reading] of scoreReadings) addField(section, reading, NAMES[name], [], 0);
 
   // Findings are a list by nature, so several of them are not ambiguous.
-  const findings = readField(params, "finding", safeFinding);
+  const findings = fields.finding;
   const findingLines = findings.values.length
     ? [sv ? "Några viktiga punkter:" : "A few important findings:", ...findings.values.map((finding) => `• ${finding}`)]
     : [];

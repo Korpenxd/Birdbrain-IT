@@ -83,6 +83,34 @@ Known advisories, deferred on purpose (production audit: 0):
 Actions in the workflow are pinned to full commit SHAs with the version in a
 comment. Dependabot updates both.
 
+## Contact import identity and submission
+
+The contact draft and its import history live in memory across internal navigation.
+A reload ends the draft. There is no browser storage for its contents.
+
+An import key is based on the validated source, recognised fields, sorted accepted
+values, and flags for presence, repetition, rejection and excess. The fields
+still read only the first three non-empty values, so reordering beyond that
+limit can change which values are accepted. Rejected and unread raw values are
+never part of the key. Their flags carry the disclosure. The key is computed
+before rendering or applying the 4,000-character prefill budget. Language hints
+and unrelated query parameters do not enter the key. The existing ordinary
+package-link prefill continues to require the presence of a language hint.
+
+A draft can remember up to 50 handled imports. Each canonical key is capped at
+32,768 characters. The form explains when a new import cannot be tracked at
+either limit. A supported share reference remains part of the key even when
+the message budget leaves it out.
+
+The prerendered form uses the native dialog method, outside a dialog, and has
+disabled, unnamed controls until it applies the URL. It shows a loading message
+with an email fallback. Once ready, the submit handler checks the live address
+and committed field values and sends a snapshot through the existing contact API.
+A synchronous request ID blocks re-entry until the reducer's completion is
+committed to the UI. Success clears the submitted draft if its fields are
+unchanged and keeps a different import offered during the request. Newer edits
+and failed submissions keep their text. Stale responses cannot clear newer state.
+
 ## Contact form availability
 
 `GET /api/contact` answers `{"ok":true}` (200) when the contact form's

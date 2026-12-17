@@ -110,34 +110,46 @@ const NAMES: Record<PlannerField | "paket", Localized> = {
 /** Left out first when the prefill is too long: the summary link, then the estimate. */
 const DROP_RANK: Record<PlannerField | "paket", number> = { planner: 40, estimate: 20, paket: 4, direction: 3, scope: 2, type: 1 };
 
-function packageReader(packages: readonly PackageNames[], locale: Locale) {
-  return (id: string) => packages.find((item) => item.id === id)?.name[locale] ?? null;
+export function readPackage(params: URLSearchParams, packages: readonly PackageNames[]) {
+  return readField(params, "paket", (id) => packages.find((item) => item.id === id)?.id ?? null);
 }
 
-/** What a Planner handoff contributes to the message. Its package is a preference, never a selection. */
-export function plannerHandoffSection(params: URLSearchParams, packages: readonly PackageNames[], locale: Locale): HandoffSection {
-  const section = emptySection("planner");
-  const parsers: Record<PlannerField | "paket", (value: string) => string | null> = {
+function displayPackage(reading: ReturnType<typeof readPackage>, packages: readonly PackageNames[], locale: Locale) {
+  return {
+    ...reading,
+    values: reading.values.map((id) => packages.find((item) => item.id === id)?.name[locale] ?? id),
+  };
+}
+
+/** Validate recognised fields before formatting, keeping canonical package IDs. */
+export function readPlannerHandoff(params: URLSearchParams, packages: readonly PackageNames[]) {
+  const parsers: Record<PlannerField, (value: string) => string | null> = {
     type: (value) => allowedDisplayValue(value, ALLOWED_WEBSITE_TYPES),
     scope: (value) => allowedDisplayValue(value, ALLOWED_SCOPES),
     direction: (value) => allowedDisplayValue(value, ALLOWED_DIRECTIONS),
-    paket: packageReader(packages, locale),
     estimate: safeDisplayValue,
     planner: validatePlannerSummaryUrl,
   };
-  for (const name of ["type", "scope", "direction", "paket", "estimate", "planner"] as const) {
-    const reading = readField(params, name, parsers[name]);
+  return (["type", "scope", "direction", "paket", "estimate", "planner"] as const).map((name) => [
+    name, name === "paket" ? readPackage(params, packages) : readField(params, name, parsers[name]),
+  ] as const);
+}
+
+/** What a Planner handoff contributes to the message. Its package is a preference, never a selection. */
+export function plannerHandoffSection(readings: ReturnType<typeof readPlannerHandoff>, packages: readonly PackageNames[], locale: Locale): HandoffSection {
+  const section = emptySection("planner");
+  for (const [name, reading] of readings) {
+    const display = name === "paket" ? displayPackage(reading, packages, locale) : reading;
     const block = name === "estimate" || name === "planner";
-    addField(section, reading, NAMES[name], fieldLines(reading, LABELS[name][locale], locale, block), DROP_RANK[name]);
+    addField(section, reading, NAMES[name], fieldLines(display, LABELS[name][locale], locale, block), DROP_RANK[name]);
   }
   return section;
 }
 
 /** The `paket` parameter outside a Planner handoff: named in the message, never a preference or selection. */
-export function linkPackageSection(params: URLSearchParams, packages: readonly PackageNames[], locale: Locale): HandoffSection {
+export function linkPackageSection(reading: ReturnType<typeof readPackage>, packages: readonly PackageNames[], locale: Locale): HandoffSection {
   const section = emptySection("link");
-  const reading = readField(params, "paket", packageReader(packages, locale));
   const label = locale === "sv" ? "Paket som nämns i länken" : "Package named in the link";
-  addField(section, reading, NAMES.paket, fieldLines(reading, label, locale), DROP_RANK.paket);
+  addField(section, reading, NAMES.paket, fieldLines(displayPackage(reading, packages, locale), label, locale), DROP_RANK.paket);
   return section;
 }

@@ -581,6 +581,75 @@ Object.assign(sequences, {
     await page.waitForSelector(".form-note-success");
     check((await requests(page)).length === 1, `${tag}: still one request`);
   },
+  async "distinct long Planner references survive canonical identity"(page, tag) {
+    const ref = (letter) => `https://planner.birdbrain.it/?step=summary#plan=${letter.repeat(3_799)}`;
+    const link = (letter) => "?" + new URLSearchParams({ planner: ref(letter), scope: "Two pages", lang: "en" });
+    await go(page, link("x"));
+    check((await observe(page)).message.includes(ref("x")), `${tag}: first English reference fits`);
+    await fillContact(page, "Customer replaced the earlier link with this message.");
+    await go(page, link("y"));
+    check((await observe(page)).addButton === 1, `${tag}: distinct reference is offered`);
+    await page.click(".contact-handoff-add");
+    const { payload, shown } = await submit(page);
+    check(payload?.packageId === null && payload.message === shown && shown.includes(ref("y")) && !shown.includes(ref("x")), `${tag}: POST contains only the newly added reference`);
+  },
+  async "reordered repeated scope values do not repeat an import"(page, tag) {
+    await go(page, "?scope=One+page&scope=Two+pages&estimate=25000&lang=en");
+    const initial = (await observe(page)).message + "\nCustomer wrote this.";
+    await fillContact(page, initial);
+    await go(page, "?lang=sv&estimate=25000&scope=Two+pages&scope=One+page");
+    check((await observe(page)).addButton === 0, `${tag}: no duplicate offer`);
+    const { payload } = await submit(page);
+    check(payload?.message === initial && payload.packageId === null, `${tag}: POST contains one import`);
+  },
+  async "success keeps a newer Audit or Planner offer"(page, tag) {
+    for (const link of [AUDIT, PLANNER]) {
+      await go(page, "");
+      page.hold = true;
+      const text = "Meddelande före den nya länken.";
+      await fillContact(page, text);
+      await page.click('button[type="submit"]');
+      for (let i = 0; i < 50 && !page.release.length; i++) await new Promise((resolve) => setTimeout(resolve, 20));
+      if (!page.release.length) throw Error("The held request did not arrive.");
+      await go(page, link);
+      const before = await observe(page);
+      page.hold = false;
+      page.release.shift()();
+      await page.waitForSelector(".form-note-success");
+      const after = await observe(page);
+      check(before.addButton === 1 && after.addButton === 1 && after.message === "", `${tag}: old message clears and the new offer stays`);
+      check(after.note?.includes("i ett nytt meddelande"), `${tag}: notice describes the new draft`);
+      await page.click(".contact-handoff-add");
+      const { payload, shown } = await submit(page);
+      check(payload?.packageId === null && payload.message === shown && !shown.includes(text), `${tag}: a separate POST carries the new import`);
+    }
+  },
+  async "native submission at response completion cannot resend the earlier draft"(page, tag) {
+    await fillContact(page, "Den första förfrågan.");
+    await page.evaluate(() => {
+      const firstFetch = window.fetch;
+      window.fetch = (...args) => {
+        if (args[0] !== "/api/contact") return firstFetch(...args);
+        window.fetch = firstFetch;
+        return firstFetch(...args).then((response) => {
+          queueMicrotask(() => queueMicrotask(() => {
+            const form = document.querySelector("form.contact-form");
+            window.__completionRetry = { valid: form.checkValidity(), disabled: form.querySelector('button[type="submit"]').disabled };
+            form.requestSubmit();
+          }));
+          return response;
+        });
+      };
+    });
+    await page.click('button[type="submit"]');
+    await page.waitForSelector(".form-note-success");
+    const retry = await page.evaluate(() => window.__completionRetry);
+    check(retry?.valid && retry.disabled && (await requests(page)).length === 1, `${tag}: the native attempt at the response boundary sends nothing`);
+    await fillContact(page, "En ny oberoende förfrågan.");
+    await page.locator('input[name="email"]').press("Enter");
+    await page.waitForFunction(() => window.__contactRequests.length === 2);
+    check((await requests(page))[1].body.message === "En ny oberoende förfrågan.", `${tag}: keyboard submits the next enquiry once`);
+  },
   async "success, then a genuinely new enquiry"(page, tag) {
     await page.fill('textarea[name="message"]', "Jag skriver hellre själv.");
     const { payload } = await submit(page);
@@ -626,8 +695,86 @@ const starts = {
   "submit → more typing → failure": "",
   "navigation while a request is in flight": "?paket=webbpaket",
   "repeated submission attempts": "",
+  "distinct long Planner references survive canonical identity": "",
+  "reordered repeated scope values do not repeat an import": "",
+  "success keeps a newer Audit or Planner offer": "",
+  "native submission at response completion cannot resend the earlier draft": "",
   "success, then a genuinely new enquiry": PLANNER,
 };
+
+async function earlyNativeSubmission(browser, engine, mode) {
+  const tag = `${engine} flow ${mode} hydration`;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  const unexpected = [];
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let scripts = 0;
+  try {
+    await page.route("**/_next/static/**/*.js", async (route) => {
+      const first = scripts++ === 0;
+      if (mode === "blocked" || (mode === "interrupted" && !first)) return route.abort();
+      if (mode === "delayed") await gate;
+      return route.continue();
+    });
+    let entered = false;
+    await page.route("**/kontakt*", async (route) => {
+      const request = route.request();
+      if (request.method() === "GET" && !request.url().includes("early-private")) {
+        if (!request.isNavigationRequest()) return route.continue();
+        if (!entered) {
+          entered = true;
+          return route.continue();
+        }
+      }
+      unexpected.push({ url: request.url(), body: request.postData() });
+      return route.fulfill({ status: 204 });
+    });
+    const sent = [];
+    await page.route("**/api/contact", async (route) => {
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({ status: 200, json: { ok: true } });
+    });
+    await page.goto(`${baseUrl}/kontakt?paket=webbpaket`, { waitUntil: "commit" });
+    await page.locator("form.contact-form").waitFor();
+    const early = await page.evaluate(() => {
+      const form = document.querySelector("form.contact-form");
+      const inputs = [...form.querySelectorAll("input, textarea")];
+      const disabled = inputs.every((field) => field.disabled && !field.name);
+      const loading = form.querySelector('[role="status"]')?.textContent.includes("laddas");
+      const values = ["Early private review", "early-private@example.test", "early-private message fixture"];
+      for (const [i, field] of inputs.entries()) field.value = values[i] ?? "";
+      form.querySelector('button[type="submit"]').click();
+      form.requestSubmit();
+      try {
+        form.submit();
+      } catch (error) {
+        // Firefox's direct submit reports failure when a dialog-method form has no dialog.
+        // The request interception below verifies that it sends nothing.
+        if (form.method !== "dialog" || error.name !== "NS_ERROR_FAILURE") throw error;
+      }
+      return { disabled, loading, method: form.method };
+    });
+    check(early.disabled && early.loading && early.method === "dialog", `${tag}: prerendered controls and native method are safe`);
+    await page.waitForTimeout(100);
+    check(scripts > (mode === "interrupted" ? 1 : 0), `${tag}: intercepted the hydration scripts`);
+    check(unexpected.length === 0 && sent.length === 0 && !page.url().includes("early-private"), `${tag}: neither page route nor API receives an early request`);
+    if (mode === "delayed") {
+      release();
+      await ready(page);
+      check(sent.length === 0, `${tag}: no early attempt is replayed after hydration`);
+      await fillContact(page, "Message after hydration.");
+      await page.click('button[type="submit"]');
+      await page.waitForSelector(".form-note-success");
+      check(sent.length === 1 && sent[0].message === "Message after hydration." && sent[0].packageId === "webbpaket", `${tag}: normal submission works after loading`);
+    }
+  } catch (error) {
+    check(false, `${tag}: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
+  } finally {
+    release();
+    await context.close();
+  }
+}
 
 for (const engine of engines) {
   const executablePath = process.env[`BROWSER_PATH_${engine.toUpperCase()}`];
@@ -641,6 +788,7 @@ for (const engine of engines) {
     }
     await context.close();
   }
+  for (const mode of ["blocked", "delayed", "interrupted"]) await earlyNativeSubmission(browser, engine, mode);
   await browser.close();
 }
 

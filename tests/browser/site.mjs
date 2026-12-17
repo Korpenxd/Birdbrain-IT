@@ -187,7 +187,7 @@ for (const engine of engines) {
       // Text already in the field before the page's script runs, as after a browser restores a form.
       await page.addInitScript((preset) => {
         new MutationObserver((_, observer) => {
-          const field = document.querySelector('textarea[name="message"]');
+          const field = document.querySelector("form.contact-form textarea");
           if (field) { field.value = preset; observer.disconnect(); }
         }).observe(document, { childList: true, subtree: true });
       }, link.preset);

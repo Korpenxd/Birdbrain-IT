@@ -851,13 +851,19 @@ let contactRequestSequence = 0;
  */
 function ContactDraftProvider({ children }: { children: ReactNode }) {
   const [contact, dispatch] = useReducer(contactReducer<WebsitePackageId>, undefined, initialContactState<WebsitePackageId>);
-  // Set and cleared synchronously, so a second submit in the same task cannot start a second request.
-  const inFlight = useRef(false);
+  // Lock synchronously and hold it through the commit that applies this request's outcome.
+  // Descendant layout effects have reflected the committed fields before this effect runs.
+  const activeRequestId = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (contact.completedRequestId !== null && contact.completedRequestId === activeRequestId.current) {
+      activeRequestId.current = null;
+    }
+  }, [contact.completedRequestId]);
 
   const send = useCallback((snapshot: ContactSnapshot) => {
-    if (inFlight.current) return false;
-    inFlight.current = true;
+    if (activeRequestId.current !== null) return false;
     const id = (contactRequestSequence += 1);
+    activeRequestId.current = id;
     dispatch({ type: "submit-start", id, revision: snapshot.revision });
     void (async () => {
       try {
@@ -885,8 +891,6 @@ function ContactDraftProvider({ children }: { children: ReactNode }) {
           errorType: error instanceof Error ? error.name : typeof error,
         });
         dispatch({ type: "submit-failed", id });
-      } finally {
-        inFlight.current = false;
       }
     })();
     return true;
@@ -942,6 +946,11 @@ async function copyText(text: string) {
 
 /** Describes what the message holds from the current link, in the interface language. */
 function handoffNoticeText(notice: HandoffNotice, sv: boolean) {
+  if (notice.kind === "untrackable") {
+    return sv
+      ? "Uppgifterna från länken har inte lagts till eftersom länken innehåller för mycket information för att skilja den från andra länkar i formuläret. Lägg själv till det du behöver."
+      : "The link details were not added because the link contains too much information for the form to distinguish it from other links. Add the details you need yourself.";
+  }
   if (notice.kind === "full") {
     return sv
       ? "Uppgifterna från länken har inte lagts till, eftersom meddelandet redan har tagit emot uppgifter från många länkar. Skicka det, eller lägg in det du behöver själv."
@@ -953,6 +962,11 @@ function handoffNoticeText(notice: HandoffNotice, sv: boolean) {
     ? [planner && "planeraren", audit && "webbplatsanalysen"].filter(Boolean).join(" och ")
     : [planner && "the Planner", audit && "the website audit"].filter(Boolean).join(" and ");
   if (notice.kind === "pending") {
+    if (!notice.hasDraft) {
+      return sv
+        ? "Du kan lägga till uppgifterna från länken i ett nytt meddelande."
+        : "You can add the details from the link to a new message.";
+    }
     return sv
       ? "Meddelandet innehåller redan din text, så uppgifterna från länken har inte lagts till."
       : "The message already has your text, so the details from the link have not been added.";
@@ -986,6 +1000,7 @@ export function ContactForm() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
+  const websiteRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   // Selection, imported context, the draft, who owns it and the request: one
@@ -995,6 +1010,7 @@ export function ContactForm() {
   const notice = handoffNotice(contact);
   const showHandoffNote = notice !== null || Boolean(contact.integration?.planner);
   const sending = contact.request !== null;
+  const ready = contact.search !== null;
   // The committed state the fields were last written from, and the page it was written on.
   const reflectedRef = useRef<{ state: ContactState<WebsitePackageId>; pathname: string } | null>(null);
 
@@ -1077,7 +1093,6 @@ export function ContactForm() {
   // is built from that one committed state.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = event.currentTarget;
     const textarea = messageRef.current;
     const name = nameRef.current;
     const email = emailRef.current;
@@ -1106,7 +1121,7 @@ export function ContactForm() {
       name: state.fields.name,
       email: state.fields.email,
       message: state.draft,
-      website: String(new FormData(form).get("website") ?? ""),
+      website: websiteRef.current?.value ?? "",
       packageId: state.selection,
       revision: state.revision,
     });
@@ -1124,10 +1139,12 @@ export function ContactForm() {
   }
 
   return (
+    // With no ancestor dialog, the native submission algorithm sends nothing.
+    // The form uses the guarded fetch after hydration.
     <form
       ref={formRef}
       className="contact-form"
-      method="post"
+      method="dialog"
       onSubmit={handleSubmit}
       onInvalidCapture={markInvalid}
       onInput={clearInvalid}
@@ -1136,6 +1153,12 @@ export function ContactForm() {
       <Suspense fallback={null}>
         <ContactLinkWatcher onSearch={handleSearch} />
       </Suspense>
+      {!ready && (
+        <p className="form-note" role="status">
+          {sv ? "Formuläret laddas. Om det inte blir tillgängligt kan du mejla " : "The form is loading. If it stays unavailable, email "}
+          <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+        </p>
+      )}
       {showHandoffNote && (
         <div className={`contact-package-context contact-handoff${contact.integration?.planner ? " contact-planner-handoff" : ""}`} role="status">
           {notice && <p>{handoffNoticeText(notice, sv)}</p>}
@@ -1186,7 +1209,8 @@ export function ContactForm() {
         {sv ? "Namn" : "Name"}
         <input
           ref={nameRef}
-          name="name"
+          disabled={!ready}
+          name={ready ? "name" : undefined}
           type="text"
           onChange={(event) => dispatch({ type: "edit-field", field: "name", value: event.currentTarget.value })}
           placeholder={sv ? "Ditt namn" : "Your name"}
@@ -1205,7 +1229,8 @@ export function ContactForm() {
         {sv ? "E-post" : "Email"}
         <input
           ref={emailRef}
-          name="email"
+          disabled={!ready}
+          name={ready ? "email" : undefined}
           type="email"
           onChange={(event) => dispatch({ type: "edit-field", field: "email", value: event.currentTarget.value })}
           placeholder={sv ? "du@exempel.se" : "you@example.com"}
@@ -1223,7 +1248,8 @@ export function ContactForm() {
         {sv ? "Berätta om ditt projekt" : "Tell me about your project"}
         <textarea
           ref={messageRef}
-          name="message"
+          disabled={!ready}
+          name={ready ? "message" : undefined}
           onInput={(event) => autoResizeTextarea(event.currentTarget)}
           onChange={(event) => dispatch({ type: "edit", text: event.currentTarget.value })}
           rows={5}
@@ -1245,7 +1271,9 @@ export function ContactForm() {
       <label className="contact-honeypot" aria-hidden="true">
         Website
         <input
-          name="website"
+          ref={websiteRef}
+          disabled={!ready}
+          name={ready ? "website" : undefined}
           type="text"
           tabIndex={-1}
           autoComplete="off"
@@ -1262,7 +1290,7 @@ export function ContactForm() {
       <button
         className="button button-primary button-full"
         type="submit"
-        disabled={sending || contact.search === null}
+        disabled={sending || !ready}
       >
         {sending ? (
           <>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { MESSAGE_LIMIT } from "../app/lib/contact-fields.ts";
+import { buildContactPrefill } from "../app/lib/contact-link.ts";
 import { contactReducer, HANDLED_IMPORT_LIMIT, handoffNotice, importIdentity, initialContactState } from "../app/lib/contact-state.ts";
 import { WEBSITE_PACKAGES } from "../app/lib/packages.ts";
 
@@ -251,12 +252,12 @@ test("history is bounded: past the limit a link adds and offers nothing, and not
   const links = Array.from({ length: HANDLED_IMPORT_LIMIT + 1 }, (_, i) => `?source=audit&score=${i % 101}&site=${enc(`https://example${i}.com/`)}`);
   const steps = [edit("Min egen text.")];
   for (const link of links.slice(0, HANDLED_IMPORT_LIMIT)) steps.push(nav(link), { type: "add-pending" }, edit("Min egen text."));
-  steps.push(nav(links[HANDLED_IMPORT_LIMIT]), nav(links[0]));
+  steps.push(nav(links[HANDLED_IMPORT_LIMIT]), { type: "add-pending" }, nav(links[0]));
   const states = run(...steps);
-  const [full, first] = states.slice(-2);
+  const [full, refused, first] = states.slice(-3);
   assert.equal(full.handled.length, HANDLED_IMPORT_LIMIT);
   assert.deepEqual(handoffNotice(full), { kind: "full" });
-  assert.equal(full.pending, null);
+  assert.equal(refused, full);
   assert.equal(full.draft, "Min egen text.");
   // The first import is still remembered: not offered again.
   assert.equal(first.pending, null);
@@ -268,7 +269,7 @@ test("a successful request ends the draft and its history only if nothing change
     nav(PLANNER), (s) => edit(`${s.draft} Mer.`), { type: "edit-field", field: "name", value: "Testperson" },
     { type: "edit-field", field: "email", value: "test@example.com" }, start(101), succeed(101),
   );
-  assert.deepEqual(started.request, { id: 101, revision: started.revision });
+  assert.deepEqual(started.request, { id: 101, revision: started.revision, pendingKey: null });
   assert.equal(done.outcome, "sent");
   assert.equal(done.draft, "");
   assert.deepEqual(done.fields, { name: "", email: "" });
@@ -316,6 +317,9 @@ test("navigation while a request is in flight changes the draft, not the request
   assert.equal(done.outcome, "sent");
   assert.equal(done.draft, "");
   assert.equal(done.selection, null);
+  assert.equal(done.completedRequestId, 501);
+  assert.equal(done.pending, moved.pending);
+  assert.equal(handoffNotice(done).kind, "pending");
 });
 
 test("a blocked attempt keeps the draft and starts nothing", () => {
@@ -341,4 +345,71 @@ test("fields restored by the browser are read on the first navigation only", () 
   assert.deepEqual(first.fields, { name: "Återställd", email: "a@example.com" });
   const [, later] = run(nav(""), { type: "navigate", search: "?paket=webbpaket", packages: WEBSITE_PACKAGES, restoredFields: { name: "x" } });
   assert.deepEqual(later.fields, { name: "", email: "" });
+});
+
+// Round 7: stable source identities and completion independent of the current draft.
+
+test("identity retains distinct references that one locale omits", () => {
+  const ref = (letter) => `https://planner.birdbrain.it/?step=summary#plan=${letter.repeat(3_799)}`;
+  const link = (letter, lang) => new URLSearchParams({ planner: ref(letter), scope: "Two pages", lang }).toString();
+  const a = link("x", "en");
+  const b = link("y", "en");
+  assert.ok(buildContactPrefill(a, WEBSITE_PACKAGES).text.includes(ref("x")));
+  assert.ok(buildContactPrefill(b, WEBSITE_PACKAGES).text.includes(ref("y")));
+  assert.equal(buildContactPrefill(link("x", "sv"), WEBSITE_PACKAGES).text, buildContactPrefill(link("y", "sv"), WEBSITE_PACKAGES).text);
+  assert.equal(importIdentity(a, WEBSITE_PACKAGES), importIdentity(link("x", "sv"), WEBSITE_PACKAGES));
+  assert.notEqual(importIdentity(a, WEBSITE_PACKAGES), importIdentity(b, WEBSITE_PACKAGES));
+  const [, , offered, added] = run(nav(a), edit("Customer's own draft."), nav(b), { type: "add-pending" });
+  assert.equal(handoffNotice(offered).kind, "pending");
+  assert.ok(added.draft.includes(ref("y")));
+  assert.ok(!added.draft.includes(ref("x")));
+});
+
+test("equivalent readings have equal keys, with separate flags for rejected and excessive values", () => {
+  const id = (search) => importIdentity(search, WEBSITE_PACKAGES);
+  const a = "scope=One+page&scope=Two+pages&estimate=25000";
+  const b = "lang=en&estimate=25000&scope=Two+pages&scope=One+page&unrelated=1";
+  assert.equal(id(a), id(b));
+  const [, , revisited] = run(nav(a), edit("Customer edited this message."), nav(b));
+  assert.equal(revisited.pending, null);
+  assert.equal(id(a + "&scope=invalid"), id(b + "&scope=other-invalid"));
+  assert.notEqual(id(a), id(a + "&scope=invalid"));
+  assert.notEqual(id(a + "&scope=invalid"), id(a + "&scope=invalid&scope=3%E2%80%935+pages"));
+  assert.notEqual(id(a + "&scope=invalid&scope=3%E2%80%935+pages"), id(a + "&scope=3%E2%80%935+pages&scope=invalid"));
+  const audit = `${AUDIT}&score=75&finding=One&finding=Two`;
+  assert.equal(id(audit), id(`?finding=Two&score=75&lang=en&site=${enc("https://example.com/")}&source=audit&score=82&finding=One`));
+  assert.notEqual(id(audit), id(audit + "&score=invalid"));
+});
+
+test("a canonical key over its memory bound is visibly declined without forgetting the draft", () => {
+  const reference = `https://planner.birdbrain.it/?step=summary#plan=${"漢".repeat(7_800)}`;
+  const link = "planner=" + enc(reference) + "&scope=Two+pages";
+  assert.ok(buildContactPrefill(link, WEBSITE_PACKAGES));
+  assert.equal(importIdentity(link, WEBSITE_PACKAGES), null);
+  const [untracked] = run(nav(link));
+  assert.equal(untracked.draft, "");
+  assert.equal(handoffNotice(untracked).kind, "untrackable");
+  const [, , , later, declined, returned] = run(nav(PLANNER), edit("My own retained draft."), nav(link), { type: "add-pending" }, nav(link + "&lang=en"), nav(PLANNER));
+  assert.equal(later.draft, "My own retained draft.");
+  assert.equal(handoffNotice(declined).kind, "untrackable");
+  assert.equal(returned.pending, null);
+  assert.equal(returned.handled.length, 1);
+});
+
+test("success preserves a handoff offered during the request, while a later request can send it", () => {
+  for (const link of [AUDIT, PLANNER]) {
+    const [, , offered, completed, added, next, stale] = run(
+      edit("Earlier request."), start(701), nav(link), succeed(701),
+      { type: "add-pending" }, start(702), succeed(701),
+    );
+    assert.equal(completed.draft, "");
+    assert.equal(completed.pending, offered.pending);
+    assert.equal(added.draft, offered.pending.text);
+    assert.equal(added.owner, "customer");
+    assert.deepEqual(added.handled, [offered.pending.key]);
+    assert.equal(next.request.id, 702);
+    assert.equal(stale, next);
+  }
+  const [, , , oldPending] = run(edit("Earlier request."), nav(AUDIT), start(703), succeed(703));
+  assert.equal(oldPending.pending, null);
 });

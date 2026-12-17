@@ -1,5 +1,5 @@
 import { MESSAGE_LIMIT, type PrefillSummary, type SectionId } from "./contact-fields.ts";
-import { buildContactPrefill, contactLinkContext } from "./contact-link.ts";
+import { readContactImport, contactLinkContext } from "./contact-link.ts";
 import type { PackageNames } from "./planner-contact.ts";
 
 /**
@@ -26,11 +26,12 @@ import type { PackageNames } from "./planner-contact.ts";
  *   the draft ends, so returning to a link neither repeats nor re-offers it.
  * - `pending`: an import for the current URL that was not added because the
  *   customer owns the draft. The customer adds it explicitly, or not at all.
- * - `overflow`: the current URL's import was neither added nor offered,
- *   because `handled` is full (HANDLED_IMPORT_LIMIT). Nothing is forgotten.
+ * - `limitation`: the current import cannot be tracked, either because the
+ *   history is full or because its canonical identity is too large.
  * - `revision`: counts every change to the message, name or email.
- * - `request` and `outcome`: the one request in flight, with the revision it
- *   sent, and what the last attempt to send came to.
+ * - `request` and `outcome`: the request in flight, its sent revision and its
+ *   pending import at the time of sending, and the last request's outcome.
+ *   `completedRequestId` lets the provider release its guard after commit.
  *
  * A draft ends when a request succeeds and nothing has changed since it was
  * sent, or when the page is loaded anew. Language is not part of this state:
@@ -56,9 +57,10 @@ export type ContactState<Id extends string = string> = {
   imported: ImportBlock | null;
   handled: string[];
   pending: ImportBlock | null;
-  overflow: boolean;
+  limitation: "history" | "identity" | null;
   revision: number;
-  request: { id: number; revision: number } | null;
+  request: { id: number; revision: number; pendingKey: string | null } | null;
+  completedRequestId: number | null;
   outcome: SubmitOutcome | null;
 };
 
@@ -87,8 +89,8 @@ const EMPTY_FIELDS: ContactFields = { name: "", email: "" };
 export function initialContactState<Id extends string>(): ContactState<Id> {
   return {
     search: null, selection: null, integration: null, currentKey: null,
-    draft: "", fields: EMPTY_FIELDS, owner: "empty", imported: null, handled: [], pending: null, overflow: false,
-    revision: 0, request: null, outcome: null,
+    draft: "", fields: EMPTY_FIELDS, owner: "empty", imported: null, handled: [], pending: null, limitation: null,
+    revision: 0, request: null, completedRequestId: null, outcome: null,
   };
 }
 
@@ -96,18 +98,9 @@ function normalise(search: string) {
   return new URLSearchParams(search).toString();
 }
 
-/**
- * What an import is, independent of how it is presented: the message it
- * produces in Swedish. Two links with the same supported details have the
- * same identity whatever their language hint, parameter order or unsupported
- * parameters; any difference in what is imported or disclosed is a different
- * identity. Bounded by PREFILL_BUDGET.
- */
+/** The canonical key, or null when the link has no import or exceeds the identity bound. */
 export function importIdentity(search: string, packages: readonly PackageNames[]): string | null {
-  const params = new URLSearchParams(search);
-  // Only the presence of `lang` carries meaning (see buildContactPrefill); its value is presentation.
-  if (params.has("lang")) params.set("lang", "sv");
-  return buildContactPrefill(params.toString(), packages)?.text ?? null;
+  return readContactImport(search, packages)?.key ?? null;
 }
 
 export function contactReducer<Id extends string>(state: ContactState<Id>, action: ContactAction<Id>): ContactState<Id> {
@@ -134,9 +127,9 @@ function step<Id extends string>(state: ContactState<Id>, action: ContactAction<
       }
 
       const context = contactLinkContext(search, action.packages);
-      const summary = buildContactPrefill(search, action.packages);
-      const key = summary ? importIdentity(search, action.packages) : null;
-      const block: ImportBlock | null = summary && key ? { ...summary, key } : null;
+      const details = readContactImport(search, action.packages);
+      const block: ImportBlock | null = details?.key ? { ...details.summary, key: details.key } : null;
+      const limitation = details && !block ? "identity" : null;
       const base = {
         ...state,
         search,
@@ -151,17 +144,16 @@ function step<Id extends string>(state: ContactState<Id>, action: ContactAction<
       if (owner === "customer") {
         // The customer's draft is never changed by navigation. An import it
         // has not handled waits for an explicit request.
-        if (!block || state.handled.includes(block.key)) return { ...base, pending: null, overflow: false };
-        if (state.handled.length >= HANDLED_IMPORT_LIMIT) return { ...base, pending: null, overflow: true };
-        return { ...base, pending: block, overflow: false };
+        if (!block || state.handled.includes(block.key)) return { ...base, pending: null, limitation };
+        return { ...base, pending: block, limitation: state.handled.length >= HANDLED_IMPORT_LIMIT ? "history" : null };
       }
       // An untouched import belongs to the link it came from: it follows the URL.
       if (block) {
         // The same import in another language: the draft keeps the language it was written in.
-        if (owner === "import" && state.imported?.key === block.key) return { ...base, pending: null, overflow: false };
-        return { ...base, draft: block.text, owner: "import", imported: block, handled: [block.key], pending: null, overflow: false };
+        if (owner === "import" && state.imported?.key === block.key) return { ...base, pending: null, limitation: null };
+        return { ...base, draft: block.text, owner: "import", imported: block, handled: [block.key], pending: null, limitation: null };
       }
-      return { ...base, draft: "", owner: "empty", imported: null, handled: [], pending: null, overflow: false };
+      return { ...base, draft: "", owner: "empty", imported: null, handled: [], pending: null, limitation };
     }
     case "edit":
       if (action.text === state.draft) return state;
@@ -172,32 +164,35 @@ function step<Id extends string>(state: ContactState<Id>, action: ContactAction<
     case "add-pending": {
       const draft = withPending(state);
       // An addition that would break the message limit is refused, never truncated.
-      if (draft === null || draft.length > MESSAGE_LIMIT || !state.pending) return state;
-      return { ...state, draft, imported: state.pending, handled: [...state.handled, state.pending.key], pending: null };
+      if (draft === null || draft.length > MESSAGE_LIMIT || !state.pending || state.limitation) return state;
+      return { ...state, draft, owner: "customer", imported: state.pending, handled: [...state.handled, state.pending.key], pending: null };
     }
     case "submit-start":
       if (state.request) return state;
-      return { ...state, request: { id: action.id, revision: action.revision }, outcome: null };
+      return { ...state, request: { id: action.id, revision: action.revision, pendingKey: state.pending?.key ?? null }, outcome: null };
     case "submit-blocked":
       if (state.request) return state;
       return { ...state, outcome: "not-ready" };
     case "submit-succeeded": {
       // A response belongs to its own request: any other is ignored.
       if (state.request?.id !== action.id) return state;
+      const completed = { ...state, request: null, completedRequestId: action.id };
       if (state.revision !== state.request.revision) {
         // Changes made after sending stay, unsent, and are not sent automatically.
-        return { ...state, request: null, outcome: "sent-earlier-version" };
+        return { ...completed, outcome: "sent-earlier-version" };
       }
-      // A new draft begins, for the same URL.
+      // Clear the submitted draft, keeping a different import offered while this request was pending.
+      const pending = state.pending?.key !== state.request.pendingKey ? state.pending : null;
       return {
-        ...state,
-        draft: "", fields: EMPTY_FIELDS, owner: "empty", imported: null, handled: [], pending: null, overflow: false,
-        request: null, outcome: "sent",
+        ...completed,
+        draft: "", fields: EMPTY_FIELDS, owner: "empty", imported: null, handled: [], pending,
+        limitation: state.limitation === "identity" ? "identity" : null,
+        outcome: "sent",
       };
     }
     case "submit-failed":
       if (state.request?.id !== action.id) return state;
-      return { ...state, request: null, outcome: "failed" };
+      return { ...state, request: null, completedRequestId: action.id, outcome: "failed" };
   }
 }
 
@@ -212,14 +207,16 @@ function withPending(state: ContactState): string | null {
 export type HandoffNotice =
   | { kind: "filled"; included: SectionId[]; incomplete: boolean }
   | { kind: "edited"; included: SectionId[]; incomplete: boolean }
-  | { kind: "pending"; included: SectionId[]; incomplete: boolean; fits: boolean }
-  | { kind: "full" };
+  | { kind: "pending"; included: SectionId[]; incomplete: boolean; fits: boolean; hasDraft: boolean }
+  | { kind: "full" }
+  | { kind: "untrackable" };
 
 export function handoffNotice(state: ContactState): HandoffNotice | null {
-  if (state.overflow) return { kind: "full" };
+  if (state.limitation === "identity") return { kind: "untrackable" };
+  if (state.limitation === "history") return { kind: "full" };
   if (state.pending) {
     const fits = (withPending(state)?.length ?? 0) <= MESSAGE_LIMIT;
-    return { kind: "pending", included: state.pending.included, incomplete: state.pending.incomplete, fits };
+    return { kind: "pending", included: state.pending.included, incomplete: state.pending.incomplete, fits, hasDraft: state.draft.trim().length > 0 };
   }
   if (!state.integration || !state.imported) return null;
   // Only an import from the current URL is described.
