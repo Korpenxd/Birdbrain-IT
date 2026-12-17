@@ -29,7 +29,9 @@ the contact form against a mocked API, old and new Planner handoffs, the value
 calculator, and security headers. It then runs the contact flow suite
 (`tests/browser/contact-flow.mjs`: navigation, back and forward, language
 changes and drafts, waiting on the form's `data-contact-search` readiness
-signal) and the mobile menu suite, each in all three engines. Run it against a production build: the dev
+signal; and, without waiting, submissions in the same task as a navigation,
+from popstate, by keyboard and while a request is in flight, with every call
+to the contact API recorded in the page) and the mobile menu suite, each in all three engines. Run it against a production build: the dev
 server shows placeholders on purpose and has no CSP, so it fails there.
 
 CI uses no secrets and needs no other repository. The cross-check with the

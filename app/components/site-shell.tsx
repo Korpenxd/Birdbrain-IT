@@ -8,6 +8,7 @@ import { MoonStar, SunMedium } from "lucide-react";
 import {
   createContext,
   type CSSProperties,
+  type Dispatch,
   type FormEvent,
   type MouseEvent,
   type ReactNode,
@@ -22,7 +23,7 @@ import {
   useState,
 } from "react";
 import { getPageRavenNetwork } from "./raven-networks";
-import { contactReducer, handoffNotice, initialContactState, type HandoffNotice } from "../lib/contact-state";
+import { contactReducer, handoffNotice, initialContactState, type ContactAction, type ContactState, type HandoffNotice } from "../lib/contact-state";
 import { BRAND, LEGAL_ENTITY } from "../lib/company";
 import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
 import { getWebsitePackage, WEBSITE_PACKAGES, type WebsitePackageId } from "../lib/packages";
@@ -144,7 +145,9 @@ export function SiteShell({ children }: { children: ReactNode }) {
           {lang === "sv" ? "Hoppa till innehåll" : "Skip to content"}
         </a>
         <SiteHeader theme={theme} setTheme={updateTheme} />
-        <div className="site-main-content" id="main-content" tabIndex={-1}>{children}</div>
+        <div className="site-main-content" id="main-content" tabIndex={-1}>
+          <ContactDraftProvider>{children}</ContactDraftProvider>
+        </div>
         <SiteFooter />
       </div>
     </LanguageContext.Provider>
@@ -821,6 +824,84 @@ export function ProjectCard({
 
 const CONTACT_EMAIL = BRAND.email;
 
+/** Exactly what one request sends, taken from one committed state of the form. */
+type ContactSnapshot = {
+  name: string;
+  email: string;
+  message: string;
+  website: string;
+  packageId: WebsitePackageId | null;
+  revision: number;
+};
+
+type ContactDraftValue = {
+  contact: ContactState<WebsitePackageId>;
+  dispatch: Dispatch<ContactAction<WebsitePackageId>>;
+  /** Sends a snapshot, unless a request is already in flight. Returns whether it started. */
+  send: (snapshot: ContactSnapshot) => boolean;
+};
+
+const ContactDraftContext = createContext<ContactDraftValue | null>(null);
+let contactRequestSequence = 0;
+
+/**
+ * Keeps the contact draft and its request in memory above the routes, so both
+ * outlive the contact page while the visitor moves around the site in this
+ * tab. Nothing is written to storage: a reload or a closed tab ends the draft.
+ */
+function ContactDraftProvider({ children }: { children: ReactNode }) {
+  const [contact, dispatch] = useReducer(contactReducer<WebsitePackageId>, undefined, initialContactState<WebsitePackageId>);
+  // Set and cleared synchronously, so a second submit in the same task cannot start a second request.
+  const inFlight = useRef(false);
+
+  const send = useCallback((snapshot: ContactSnapshot) => {
+    if (inFlight.current) return false;
+    inFlight.current = true;
+    const id = (contactRequestSequence += 1);
+    dispatch({ type: "submit-start", id, revision: snapshot.revision });
+    void (async () => {
+      try {
+        const response = await fetch("/api/contact", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            name: snapshot.name,
+            email: snapshot.email,
+            message: snapshot.message,
+            website: snapshot.website,
+            packageId: snapshot.packageId,
+          }),
+        });
+
+        if (!response.ok) {
+          throw new Error(`Contact request failed with status ${response.status}.`);
+        }
+        dispatch({ type: "submit-succeeded", id });
+      } catch (error) {
+        // The form keeps everything the visitor typed. Only the error type is logged.
+        console.error("Contact submission failed.", {
+          errorType: error instanceof Error ? error.name : typeof error,
+        });
+        dispatch({ type: "submit-failed", id });
+      } finally {
+        inFlight.current = false;
+      }
+    })();
+    return true;
+  }, []);
+
+  const value = useMemo(() => ({ contact, dispatch, send }), [contact, send]);
+  return <ContactDraftContext.Provider value={value}>{children}</ContactDraftContext.Provider>;
+}
+
+function useContactDraft() {
+  const value = useContext(ContactDraftContext);
+  if (!value) throw new Error("ContactForm must be used inside SiteShell");
+  return value;
+}
+
 // Builds the text a visitor can paste into their own email when sending fails.
 // It stays in the page and the clipboard: it is never put in a URL or logged.
 function composeEnquiryCopy(form: HTMLFormElement, sv: boolean, packageName?: string) {
@@ -861,6 +942,11 @@ async function copyText(text: string) {
 
 /** Describes what the message holds from the current link, in the interface language. */
 function handoffNoticeText(notice: HandoffNotice, sv: boolean) {
+  if (notice.kind === "full") {
+    return sv
+      ? "Uppgifterna från länken har inte lagts till, eftersom meddelandet redan har tagit emot uppgifter från många länkar. Skicka det, eller lägg in det du behöver själv."
+      : "The details from the link have not been added, as the message has already received details from many links. Send it, or add what you need yourself.";
+  }
   const planner = notice.included.includes("planner");
   const audit = notice.included.includes("audit");
   const sources = sv
@@ -898,17 +984,19 @@ export function ContactForm() {
   const { lang, applyLanguageHint } = useLanguage();
   const sv = lang === "sv";
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-  // Selection, imported context, the draft and who owns it: one reducer, see app/lib/contact-state.ts.
-  const [contact, dispatch] = useReducer(contactReducer<WebsitePackageId>, undefined, initialContactState<WebsitePackageId>);
+  // Selection, imported context, the draft, who owns it and the request: one
+  // reducer in a provider above the routes, see app/lib/contact-state.ts.
+  const { contact, dispatch, send } = useContactDraft();
   const selectedPackageId = contact.selection;
   const notice = handoffNotice(contact);
   const showHandoffNote = notice !== null || Boolean(contact.integration?.planner);
-
-  const [submitState, setSubmitState] = useState<
-    "idle" | "sending" | "success" | "error"
-  >("idle");
+  const sending = contact.request !== null;
+  // The committed state the fields were last written from, and the page it was written on.
+  const reflectedRef = useRef<{ state: ContactState<WebsitePackageId>; pathname: string } | null>(null);
 
   const [invalidFields, setInvalidFields] = useState<ContactField[]>([]);
 
@@ -952,64 +1040,77 @@ export function ContactForm() {
   const handleSearch = useCallback((search: string) => {
     const requestedLanguage = new URLSearchParams(search).get("lang");
     if (requestedLanguage === "sv" || requestedLanguage === "en") applyHintRef.current(requestedLanguage);
-    dispatch({ type: "navigate", search, packages: WEBSITE_PACKAGES, restoredDraft: messageRef.current?.value ?? "" });
-  }, []);
+    dispatch({
+      type: "navigate",
+      search,
+      packages: WEBSITE_PACKAGES,
+      restoredDraft: messageRef.current?.value ?? "",
+      restoredFields: { name: nameRef.current?.value ?? "", email: emailRef.current?.value ?? "" },
+    });
+  }, [dispatch]);
 
-  // The field mirrors the reducer's draft. Only actions change the draft, and
-  // the customer's input reaches the reducer as an "edit" action.
-  // Until the first URL is applied the field is left alone: text the browser
-  // restored into it is read by that first "navigate". After the field is
-  // written, and before paint, the form records which URL it now reflects:
-  // data-contact-search is the observable readiness signal.
+  // The fields mirror the reducer's draft. Only actions change the draft, and
+  // the customer's input reaches the reducer as "edit" actions.
+  // Until the first URL is applied the fields are left alone: text the browser
+  // restored into them is read by that first "navigate". After the fields are
+  // written, and before paint, the form records the state it now reflects:
+  // reflectedRef for the submission check, data-contact-search as the
+  // observable readiness signal.
   useLayoutEffect(() => {
     const textarea = messageRef.current;
+    const name = nameRef.current;
+    const email = emailRef.current;
     const form = formRef.current;
-    if (!textarea || !form || contact.search === null) return;
+    if (!textarea || !name || !email || !form || contact.search === null) return;
     if (textarea.value !== contact.draft) textarea.value = contact.draft;
+    if (name.value !== contact.fields.name) name.value = contact.fields.name;
+    if (email.value !== contact.fields.email) email.value = contact.fields.email;
     autoResizeTextarea(textarea);
+    reflectedRef.current = { state: contact, pathname: window.location.pathname };
     form.dataset.contactSearch = contact.search;
     form.dataset.contactReady = "true";
-  }, [contact.draft, contact.search]);
+  }, [contact]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  // Every way of sending (button, Enter, requestSubmit) arrives here. The
+  // request is sent only when the address in the browser is the one the form
+  // reflects and the fields hold what the form last wrote or was told, and it
+  // is built from that one committed state.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     const form = event.currentTarget;
-    const data = new FormData(form);
+    const textarea = messageRef.current;
+    const name = nameRef.current;
+    const email = emailRef.current;
+    const reflected = reflectedRef.current;
+    if (!textarea || !name || !email) return;
 
-    setSubmitState("sending");
-    setCopyState("idle");
-
-    try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          name: String(data.get("name") ?? ""),
-          email: String(data.get("email") ?? ""),
-          message: String(data.get("message") ?? ""),
-          website: String(data.get("website") ?? ""),
-          packageId: selectedPackageId,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Contact request failed with status ${response.status}.`);
-      }
-
-      form.reset();
-      dispatch({ type: "sent" });
-      if (messageRef.current) autoResizeTextarea(messageRef.current);
-      setSubmitState("success");
-    } catch (error) {
-      // The form keeps everything the visitor typed. Only the error type is logged.
-      console.error("Contact submission failed.", {
-        errorType: error instanceof Error ? error.name : typeof error,
-      });
-      setSubmitState("error");
+    const address = new URLSearchParams(window.location.search).toString();
+    const current = reflected !== null
+      && reflected.pathname === window.location.pathname
+      && reflected.state.search === address
+      && reflected.state.draft === textarea.value
+      && reflected.state.fields.name === name.value
+      && reflected.state.fields.email === email.value;
+    if (!current) {
+      // Nothing is sent. Input the form has not yet been told about is kept,
+      // and the address is applied by the URL watcher; the visitor sends again.
+      if (reflected && reflected.state.draft !== textarea.value) dispatch({ type: "edit", text: textarea.value });
+      if (reflected && reflected.state.fields.name !== name.value) dispatch({ type: "edit-field", field: "name", value: name.value });
+      if (reflected && reflected.state.fields.email !== email.value) dispatch({ type: "edit-field", field: "email", value: email.value });
+      dispatch({ type: "submit-blocked" });
+      return;
     }
+
+    const { state } = reflected;
+    const started = send({
+      name: state.fields.name,
+      email: state.fields.email,
+      message: state.draft,
+      website: String(new FormData(form).get("website") ?? ""),
+      packageId: state.selection,
+      revision: state.revision,
+    });
+    if (started) setCopyState("idle");
   }
 
   async function handleCopy() {
@@ -1026,10 +1127,11 @@ export function ContactForm() {
     <form
       ref={formRef}
       className="contact-form"
+      method="post"
       onSubmit={handleSubmit}
       onInvalidCapture={markInvalid}
       onInput={clearInvalid}
-      aria-busy={submitState === "sending"}
+      aria-busy={sending}
     >
       <Suspense fallback={null}>
         <ContactLinkWatcher onSearch={handleSearch} />
@@ -1083,8 +1185,10 @@ export function ContactForm() {
       <label>
         {sv ? "Namn" : "Name"}
         <input
+          ref={nameRef}
           name="name"
           type="text"
+          onChange={(event) => dispatch({ type: "edit-field", field: "name", value: event.currentTarget.value })}
           placeholder={sv ? "Ditt namn" : "Your name"}
           autoComplete="name"
           minLength={2}
@@ -1100,8 +1204,10 @@ export function ContactForm() {
       <label>
         {sv ? "E-post" : "Email"}
         <input
+          ref={emailRef}
           name="email"
           type="email"
+          onChange={(event) => dispatch({ type: "edit-field", field: "email", value: event.currentTarget.value })}
           placeholder={sv ? "du@exempel.se" : "you@example.com"}
           autoComplete="email"
           maxLength={254}
@@ -1156,9 +1262,9 @@ export function ContactForm() {
       <button
         className="button button-primary button-full"
         type="submit"
-        disabled={submitState === "sending"}
+        disabled={sending || contact.search === null}
       >
-        {submitState === "sending" ? (
+        {sending ? (
           <>
             <span className="button-spinner" aria-hidden="true" />
             {sv ? "Skickar…" : "Sending…"}
@@ -1170,7 +1276,15 @@ export function ContactForm() {
         )}
       </button>
 
-      {submitState === "success" && (
+      {contact.outcome === "not-ready" && (
+        <p className="form-note form-note-error" role="alert">
+          {sv
+            ? "Meddelandet skickades inte, eftersom formuläret just uppdaterades efter att adressen ändrades. Kontrollera det och skicka igen."
+            : "The message was not sent, as the form was just updated after the address changed. Check it and send it again."}
+        </p>
+      )}
+
+      {contact.outcome === "sent" && (
         <p className="form-note form-note-success" role="status">
           {sv
             ? "Tack! Ditt meddelande har skickats."
@@ -1178,7 +1292,15 @@ export function ContactForm() {
         </p>
       )}
 
-      {submitState === "error" && (
+      {contact.outcome === "sent-earlier-version" && (
+        <p className="form-note form-note-success" role="status">
+          {sv
+            ? "Tack! Meddelandet har skickats som det såg ut när du skickade det. Ändringarna du gjort sedan dess har inte skickats och finns kvar i formuläret."
+            : "Thank you! The message has been sent as it was when you sent it. The changes you have made since have not been sent and are still in the form."}
+        </p>
+      )}
+
+      {contact.outcome === "failed" && (
         <div className="contact-fallback">
           <p className="form-note form-note-error" role="alert">
             {sv

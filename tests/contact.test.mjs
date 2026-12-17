@@ -218,12 +218,14 @@ test("contact message textarea auto-resizes and preserves prefill/reset behavior
   );
   assert.match(
     component,
-    /dispatch\(\{ type: "navigate", search, packages: WEBSITE_PACKAGES[\s\S]*?if \(textarea\.value !== contact\.draft\) textarea\.value = contact\.draft;\s*autoResizeTextarea\(textarea\)/,
+    /type: "navigate",\s*search,\s*packages: WEBSITE_PACKAGES[\s\S]*?if \(textarea\.value !== contact\.draft\) textarea\.value = contact\.draft;[\s\S]*?autoResizeTextarea\(textarea\)/,
   );
   assert.match(
     component,
-    /form\.reset\(\);\s*dispatch\(\{ type: "sent" \}\);\s*if \(messageRef\.current\) autoResizeTextarea\(messageRef\.current\)/,
+    /dispatch\(\{ type: "submit-succeeded", id \}\);/,
   );
+  // The fields are cleared by the reducer, never by resetting the form element.
+  assert.doesNotMatch(component, /form\.reset\(\)/);
   assert.match(
     css,
     /\.contact-form textarea\s*{[\s\S]*?overflow-y:\s*hidden;[\s\S]*?resize:\s*none;/,
@@ -380,8 +382,8 @@ test("the error state offers a mail link and a local copy without putting the en
   assert.doesNotMatch(form, /encodeURIComponent/);
   assert.doesNotMatch(form, /localStorage|sessionStorage|indexedDB/);
   assert.doesNotMatch(form, /console\.(log|error|warn)\([^)]*(data|message|form|text)\b/);
-  // The form is only reset after a successful send.
-  assert.match(form, /if \(!response\.ok\)[\s\S]*?throw[\s\S]*?form\.reset\(\);[\s\S]*?setSubmitState\("success"\)/);
+  // The draft only ends after a successful send.
+  assert.match(form, /if \(!response\.ok\)[\s\S]*?throw[\s\S]*?dispatch\(\{ type: "submit-succeeded", id \}\);[\s\S]*?catch[\s\S]*?dispatch\(\{ type: "submit-failed", id \}\)/);
 });
 
 test("an endless streamed body is cut off at the limit instead of being read to the end", async () => {

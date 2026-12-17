@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { MESSAGE_LIMIT } from "../app/lib/contact-fields.ts";
-import { contactReducer, handoffNotice, initialContactState } from "../app/lib/contact-state.ts";
+import { contactReducer, HANDLED_IMPORT_LIMIT, handoffNotice, importIdentity, initialContactState } from "../app/lib/contact-state.ts";
 import { WEBSITE_PACKAGES } from "../app/lib/packages.ts";
 
 // State transitions of the contact form, as sequences of actions. Each step
@@ -18,15 +18,29 @@ const COMBINED = `${AUDIT}&planner=${enc(summary)}&scope=${enc("En sida")}`;
 const nav = (search, restoredDraft) => ({ type: "navigate", search, packages: WEBSITE_PACKAGES, restoredDraft });
 const edit = (text) => ({ type: "edit", text });
 
-function run(...actions) {
+// A step is an action, or a function of the current state returning one or
+// more actions; the state after the step is recorded.
+function run(...steps) {
   const states = [];
   let state = initialContactState();
-  for (const action of actions) {
-    state = contactReducer(state, action);
+  for (const step of steps) {
+    const actions = typeof step === "function" ? [step(state)].flat() : [step];
+    for (const action of actions) state = contactReducer(state, action);
     states.push(state);
   }
   return states;
 }
+
+let nextId = 0;
+/** Starts a request for the draft as it is now. */
+const start = (id) => (state) => ({ type: "submit-start", id, revision: state.revision });
+const succeed = (id) => ({ type: "submit-succeeded", id });
+const fail = (id) => ({ type: "submit-failed", id });
+/** A request that starts and succeeds with nothing in between. */
+const SEND = (state) => {
+  const id = ++nextId;
+  return [start(id)(state), succeed(id)];
+};
 
 test("package A → no package → package B follows the URL every time", () => {
   const [a, none, b] = run(nav("?paket=webbpaket"), nav(""), nav("?paket=webbpaket-plus"));
@@ -118,11 +132,11 @@ test("language is not part of the state: an English import stays as it was writt
 });
 
 test("sending clears the draft and keeps the URL's selection", () => {
-  const [, , sent] = run(nav("?paket=webbpaket"), edit("Ett meddelande om paketet."), { type: "sent" });
+  const [, , sent] = run(nav("?paket=webbpaket"), edit("Ett meddelande om paketet."), SEND);
   assert.equal(sent.draft, "");
   assert.equal(sent.owner, "empty");
   assert.equal(sent.selection, "webbpaket");
-  const [, , afterPlanner] = run(nav(PLANNER), { type: "sent" }, nav(PLANNER));
+  const [, , afterPlanner] = run(nav(PLANNER), SEND, nav(PLANNER));
   assert.equal(afterPlanner.draft, "");
 });
 
@@ -152,7 +166,7 @@ test("near the message limit an import that does not fit is refused, not truncat
 test("a deletion is remembered within the current draft only, not in a later enquiry", () => {
   const states = run(
     nav(PLANNER), edit(""), edit("Jag skriver hellre själv om projektet."), nav(""), nav(PLANNER),
-    { type: "sent" }, nav(""), nav(PLANNER),
+    SEND, nav(""), nav(PLANNER),
   );
   const [, , , , sameDraft, , , nextEnquiry] = states;
   // Same draft: the deleted details stay out and are not offered again.
@@ -165,4 +179,166 @@ test("a deletion is remembered within the current draft only, not in a later enq
   // A new page load is a new draft too.
   const [fresh] = run(nav(PLANNER));
   assert.equal(fresh.owner, "import");
+});
+
+// Round 6: import history, identities, the draft's lifetime and requests ------
+
+const PLANNER_B = `?planner=${enc(summary)}&scope=${enc("En sida")}`;
+
+test("import identity ignores presentation: language hint, parameter order and unsupported parameters", () => {
+  const id = (search) => importIdentity(search, WEBSITE_PACKAGES);
+  assert.equal(id(PLANNER), id(`${PLANNER}&lang=en`));
+  assert.equal(id(PLANNER), id(`?paket=webbpaket&scope=${enc("Två sidor")}&planner=${enc(summary)}&utm_source=x`));
+  assert.notEqual(id(PLANNER), id(PLANNER_B));
+  assert.equal(id("?paket=webbpaket&lang=en"), id("?paket=webbpaket&lang=sv"));
+  assert.equal(id(""), null);
+  // An untouched import keeps its language when only the hint changes.
+  const [sv, en] = run(nav(PLANNER), nav(`${PLANNER}&lang=en`));
+  assert.equal(en.draft, sv.draft);
+  assert.equal(handoffNotice(en).kind, "filled");
+});
+
+test("import A → edit → import B → A: A is neither repeated nor offered", () => {
+  const states = run(nav(PLANNER), (s) => edit(`${s.draft}\nMin rad.`), nav(AUDIT), { type: "add-pending" }, nav(PLANNER), nav(AUDIT));
+  const [, edited, offeredB, addedB, backToA, backToB] = states;
+  assert.equal(offeredB.pending?.key, importIdentity(AUDIT, WEBSITE_PACKAGES));
+  assert.equal(backToA.pending, null);
+  assert.equal(backToA.draft, addedB.draft);
+  assert.equal((backToA.draft.match(/Omfattning: Två sidor/g) ?? []).length, 1);
+  assert.equal(backToB.pending, null);
+  assert.equal(backToB.draft, addedB.draft);
+  assert.ok(edited.handled.length === 1 && addedB.handled.length === 2);
+});
+
+test("import A → delete → import B → A: the deleted A is not offered again", () => {
+  const [, , , addedB, backToA] = run(nav(PLANNER), edit(""), nav(AUDIT), { type: "add-pending" }, nav(PLANNER));
+  assert.equal(backToA.pending, null);
+  assert.doesNotMatch(backToA.draft, /Omfattning/);
+  assert.equal(backToA.draft, addedB.draft);
+});
+
+test("several handled imports are all remembered, and an unhandled one is still offered", () => {
+  const states = run(
+    edit("Min egen text."),
+    nav(PLANNER), { type: "add-pending" },
+    nav(AUDIT), { type: "add-pending" },
+    nav(COMBINED), { type: "add-pending" },
+    nav(PLANNER), nav(AUDIT), nav(COMBINED),
+    nav(PLANNER_B),
+  );
+  const [, , , , , , added, a, b, c, fresh] = states;
+  for (const state of [a, b, c]) {
+    assert.equal(state.pending, null);
+    assert.equal(state.draft, added.draft);
+  }
+  assert.equal(added.handled.length, 3);
+  assert.equal(handoffNotice(fresh).kind, "pending");
+});
+
+test("an import declined by not adding it stays on offer when the customer comes back", () => {
+  const [, , , back] = run(edit("Min egen text."), nav(PLANNER), nav(""), nav(PLANNER));
+  assert.equal(handoffNotice(back).kind, "pending");
+});
+
+test("an untouched import replaced by the next link is not a customer decision", () => {
+  // A and B untouched: the draft follows the URL, and A comes back with A.
+  const [a, , backToA] = run(nav(PLANNER), nav(AUDIT), nav(PLANNER));
+  assert.equal(backToA.draft, a.draft);
+  assert.deepEqual(backToA.handled, [a.currentKey]);
+});
+
+test("history is bounded: past the limit a link adds and offers nothing, and nothing is forgotten", () => {
+  const links = Array.from({ length: HANDLED_IMPORT_LIMIT + 1 }, (_, i) => `?source=audit&score=${i % 101}&site=${enc(`https://example${i}.com/`)}`);
+  const steps = [edit("Min egen text.")];
+  for (const link of links.slice(0, HANDLED_IMPORT_LIMIT)) steps.push(nav(link), { type: "add-pending" }, edit("Min egen text."));
+  steps.push(nav(links[HANDLED_IMPORT_LIMIT]), nav(links[0]));
+  const states = run(...steps);
+  const [full, first] = states.slice(-2);
+  assert.equal(full.handled.length, HANDLED_IMPORT_LIMIT);
+  assert.deepEqual(handoffNotice(full), { kind: "full" });
+  assert.equal(full.pending, null);
+  assert.equal(full.draft, "Min egen text.");
+  // The first import is still remembered: not offered again.
+  assert.equal(first.pending, null);
+  assert.equal(handoffNotice(first), null);
+});
+
+test("a successful request ends the draft and its history only if nothing changed since sending", () => {
+  const [, , , , started, done] = run(
+    nav(PLANNER), (s) => edit(`${s.draft} Mer.`), { type: "edit-field", field: "name", value: "Testperson" },
+    { type: "edit-field", field: "email", value: "test@example.com" }, start(101), succeed(101),
+  );
+  assert.deepEqual(started.request, { id: 101, revision: started.revision });
+  assert.equal(done.outcome, "sent");
+  assert.equal(done.draft, "");
+  assert.deepEqual(done.fields, { name: "", email: "" });
+  assert.deepEqual(done.handled, []);
+  assert.equal(done.request, null);
+});
+
+test("edits made while a request is in flight are kept, unsent, after it succeeds", () => {
+  const [, started, typed, done] = run(edit("Första versionen."), start(201), edit("Första versionen. Tillägg."), succeed(201));
+  assert.equal(started.outcome, null);
+  assert.equal(typed.request.id, 201);
+  assert.equal(done.outcome, "sent-earlier-version");
+  assert.equal(done.draft, "Första versionen. Tillägg.");
+  assert.equal(done.owner, "customer");
+  assert.equal(done.request, null);
+  // A change of name or email counts too.
+  const [, , , nameDone] = run(edit("Första versionen."), start(202), { type: "edit-field", field: "name", value: "Ny" }, succeed(202));
+  assert.equal(nameDone.outcome, "sent-earlier-version");
+  assert.equal(nameDone.fields.name, "Ny");
+});
+
+test("a failed request keeps everything, also edits made while it was in flight", () => {
+  const [, , typed, failed] = run(edit("Första versionen."), start(301), edit("Andra versionen."), fail(301));
+  assert.equal(failed.outcome, "failed");
+  assert.equal(failed.draft, typed.draft);
+  assert.equal(failed.request, null);
+});
+
+test("only one request at a time, and a stale response changes nothing", () => {
+  const [, first, second, stale, done, late] = run(edit("Ett meddelande."), start(401), start(402), succeed(402), succeed(401), succeed(401));
+  assert.equal(second, first);
+  assert.equal(stale, first);
+  assert.equal(done.outcome, "sent");
+  // A response arriving again, after a new draft has begun, does nothing.
+  assert.equal(late, done);
+  const [, , newDraft, lateFailure] = run(edit("Ett meddelande."), SEND, edit("Nästa förfrågan."), fail(1));
+  assert.equal(lateFailure, newDraft);
+});
+
+test("navigation while a request is in flight changes the draft, not the request", () => {
+  const [, started, moved, done] = run(nav("?paket=webbpaket"), (s) => [edit("Om paketet."), start(501)({ ...s, revision: s.revision + 1 })], nav(PLANNER), succeed(501));
+  assert.equal(started.request.revision, started.revision);
+  assert.equal(moved.selection, null);
+  assert.equal(handoffNotice(moved).kind, "pending");
+  assert.equal(done.outcome, "sent");
+  assert.equal(done.draft, "");
+  assert.equal(done.selection, null);
+});
+
+test("a blocked attempt keeps the draft and starts nothing", () => {
+  const [, blocked] = run(edit("Ett meddelande."), { type: "submit-blocked" });
+  assert.equal(blocked.outcome, "not-ready");
+  assert.equal(blocked.draft, "Ett meddelande.");
+  assert.equal(blocked.request, null);
+  const [, inFlight, stillInFlight] = run(edit("Ett meddelande."), start(601), { type: "submit-blocked" });
+  assert.equal(stillInFlight, inFlight);
+});
+
+test("the draft survives a remount: navigating to the URL it already reflects changes nothing", () => {
+  const [, typed, again] = run(nav("?paket=webbpaket"), edit("Text jag vill behålla."), nav("?paket=webbpaket", ""));
+  assert.equal(again, typed);
+  // Coming back on another link reconciles the selection and keeps the text.
+  const [, , other] = run(nav("?paket=webbpaket"), edit("Text jag vill behålla."), nav("?paket=webbpaket-plus", ""));
+  assert.equal(other.selection, "webbpaket-plus");
+  assert.equal(other.draft, "Text jag vill behålla.");
+});
+
+test("fields restored by the browser are read on the first navigation only", () => {
+  const [first] = run({ type: "navigate", search: "", packages: WEBSITE_PACKAGES, restoredFields: { name: "Återställd", email: "a@example.com" } });
+  assert.deepEqual(first.fields, { name: "Återställd", email: "a@example.com" });
+  const [, later] = run(nav(""), { type: "navigate", search: "?paket=webbpaket", packages: WEBSITE_PACKAGES, restoredFields: { name: "x" } });
+  assert.deepEqual(later.fields, { name: "", email: "" });
 });

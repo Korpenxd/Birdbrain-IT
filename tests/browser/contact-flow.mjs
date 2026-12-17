@@ -5,12 +5,20 @@
  * the current URL query), then checks the banner, note, textarea and html
  * language; sequences end by checking the payload the form actually submits.
  *
+ * The submission sequences do not wait for readiness where it matters: they
+ * submit in the same task as a navigation, from a popstate handler, by
+ * keyboard and while a request is in flight. Every call of fetch to the
+ * contact API is recorded in the page, synchronously, with the address at
+ * that moment, so "no request" is checked exactly rather than by waiting.
+ *
  *   BASE_URL=http://localhost:3000 node tests/browser/contact-flow.mjs [chromium firefox webkit]
  *
  * BROWSER_PATH_<ENGINE> may point at a browser binary. The contact API is
  * always mocked: no email is sent.
  */
 import * as playwright from "playwright-core";
+import { contactLinkContext } from "../../app/lib/contact-link.ts";
+import { WEBSITE_PACKAGES } from "../../app/lib/packages.ts";
 
 const baseUrl = process.env.BASE_URL ?? "http://localhost:3000";
 const engines = process.argv.slice(2).length ? process.argv.slice(2) : ["chromium"];
@@ -45,11 +53,31 @@ async function start(browser, query, { lang = "sv", width = 1280 } = {}) {
       sessionStorage.setItem("seeded", "1");
     }
   }, lang);
+  // Every request the page starts to the contact API, recorded when fetch is called.
+  await context.addInitScript(() => {
+    window.__contactRequests = [];
+    const original = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      if (String(input).includes("/api/contact")) {
+        window.__contactRequests.push({ address: new URLSearchParams(location.search).toString(), path: location.pathname, body: JSON.parse(String(init?.body)) });
+      }
+      return original(input, init);
+    };
+  });
   const page = await context.newPage();
   page.received = [];
+  // hold: responses wait for page.release; failNext: the next response is an error.
+  page.hold = false;
+  page.failNext = false;
+  page.release = [];
   await page.route("**/api/contact", async (route) => {
     page.received.push(route.request().postDataJSON());
-    await route.fulfill({ status: 200, contentType: "application/json", body: '{"ok":true}' });
+    const failing = page.failNext;
+    page.failNext = false;
+    if (page.hold) await new Promise((resolve) => page.release.push(resolve));
+    await route.fulfill(failing
+      ? { status: 500, contentType: "application/json", body: '{"ok":false}' }
+      : { status: 200, contentType: "application/json", body: '{"ok":true}' });
   });
   await page.goto(`${baseUrl}/kontakt${query}`);
   await ready(page);
@@ -83,6 +111,59 @@ async function submit(page, fallback = "Ett testmeddelande från flödestesterna
   await page.click('button[type="submit"]');
   await page.waitForSelector(".form-note-success", { timeout: 10_000 });
   return { payload: page.received[before], shown };
+}
+
+/** The requests the page has started, as recorded at the moment fetch was called. */
+const requests = (page) => page.evaluate(() => window.__contactRequests);
+
+/** The selection an address makes, by the site's own rule. */
+function selectionFor(address) {
+  const context = contactLinkContext(address, WEBSITE_PACKAGES);
+  return context.kind === "website-package" ? context.packageId : null;
+}
+
+/** Every request carried the selection of the address it was sent from, and a message the form showed. */
+async function consistent(page, tag) {
+  for (const [index, request] of (await requests(page)).entries()) {
+    check(request.path === "/kontakt" && request.body.packageId === selectionFor(request.address), `${tag}: request ${index + 1} carries the selection of its address (${request.address || "no query"})`);
+  }
+}
+
+async function fillContact(page, message) {
+  await page.fill('input[name="name"]', "Testperson");
+  await page.fill('input[name="email"]', "test@example.com");
+  if (message !== undefined) await page.fill('textarea[name="message"]', message);
+}
+
+const NOT_READY = "Meddelandet skickades inte, eftersom formuläret just uppdaterades";
+
+/**
+ * Navigates and submits in the same task, before React can render, then
+ * checks that nothing was sent, that the visitor is told, that the draft is
+ * intact, and that sending again once the form is ready sends the new state.
+ */
+async function boundary(page, tag, navigate, expected) {
+  const draft = "Ett meddelande skrivet före navigeringen.";
+  await fillContact(page, draft);
+  const sentAtOnce = await page.evaluate((how) => {
+    const form = document.querySelector("form.contact-form");
+    if (how.push !== undefined) history.pushState(null, "", how.push);
+    if (how.click) document.querySelector(how.click).click();
+    form.requestSubmit();
+    return window.__contactRequests.length;
+  }, navigate);
+  check(sentAtOnce === 0, `${tag}: no request in the navigation task`);
+  await ready(page);
+  const state = await observe(page);
+  check((await requests(page)).length === 0, `${tag}: no request after the form caught up`);
+  check(state.message === draft, `${tag}: the draft is intact`);
+  check((await page.locator(".form-note-error").innerText()).startsWith(NOT_READY), `${tag}: the visitor is told to send again`);
+  check(await page.inputValue('input[name="name"]') === "Testperson" && await page.inputValue('input[name="email"]') === "test@example.com", `${tag}: name and email intact`);
+  await page.click('button[type="submit"]');
+  await page.waitForSelector(".form-note-success");
+  const [request] = await requests(page);
+  check(request?.body.packageId === expected && request?.body.message === draft, `${tag}: sending again sends ${expected ?? "no package"} with the draft`);
+  await consistent(page, tag);
 }
 
 async function toggleLanguage(page) {
@@ -293,6 +374,225 @@ const sequences = {
   },
 };
 
+Object.assign(sequences, {
+  async "submit boundary: package A → Planner"(page, tag) {
+    await boundary(page, tag, { push: `/kontakt${PLANNER}` }, null);
+  },
+  async "submit boundary: package A → Audit"(page, tag) {
+    await boundary(page, tag, { push: `/kontakt${AUDIT}` }, null);
+  },
+  async "submit boundary: package A → package B"(page, tag) {
+    await boundary(page, tag, { push: "/kontakt?paket=webbpaket-plus" }, "webbpaket-plus");
+  },
+  async "submit boundary: package A → queryless Contact"(page, tag) {
+    await boundary(page, tag, { push: "/kontakt" }, null);
+  },
+  async "submit boundary: rapid navigation"(page, tag) {
+    await fillContact(page, "Ett meddelande under snabb navigering.");
+    // Every address differs from the one the form reflects (package A).
+    const sentAtOnce = await page.evaluate((targets) => {
+      const form = document.querySelector("form.contact-form");
+      for (const target of targets) {
+        history.pushState(null, "", `/kontakt${target}`);
+        form.requestSubmit();
+      }
+      return window.__contactRequests.length;
+    }, ["?paket=webbpaket-plus", "", AUDIT, PLANNER, "?paket=webbpaket-plus"]);
+    check(sentAtOnce === 0, `${tag}: no request while the address keeps changing`);
+    await ready(page);
+    check((await observe(page)).banner.join() === "Webbpaket Plus", `${tag}: the form settles on the last address`);
+    await page.click('button[type="submit"]');
+    await page.waitForSelector(".form-note-success");
+    check((await requests(page)).length === 1, `${tag}: one request when sent again`);
+    await consistent(page, tag);
+  },
+  async "submit boundary: back and forward, submitted from popstate"(page, tag) {
+    // At popstate the address has changed; whether the form has caught up
+    // depends on the engine. A request may leave only if it matches the address.
+    await go(page, "?paket=webbpaket-plus");
+    for (const move of ["back", "forward"]) {
+      await fillContact(page, `Ett meddelande före ${move}.`);
+      const before = (await requests(page)).length;
+      const sentAtOnce = await page.evaluate((direction) => new Promise((resolve) => {
+        addEventListener("popstate", () => {
+          document.querySelector("form.contact-form").requestSubmit();
+          resolve(window.__contactRequests.length);
+        }, { once: true, capture: true });
+        history[direction]();
+      }), move);
+      await ready(page);
+      if (sentAtOnce > before) {
+        await page.waitForSelector(".form-note-success");
+        check(true, `${tag}: sent at popstate (${move}), the form had applied the address`);
+      } else {
+        check((await page.locator(".form-note-error").innerText()).startsWith(NOT_READY), `${tag}: refused at popstate (${move}), the visitor is told to send again`);
+        check((await observe(page)).message === `Ett meddelande före ${move}.`, `${tag}: draft intact (${move})`);
+        await page.click('button[type="submit"]');
+        await page.waitForSelector(".form-note-success");
+      }
+    }
+    const sent = await requests(page);
+    check(sent.length === 2 && sent[0].body.packageId === "webbpaket" && sent[1].body.packageId === "webbpaket-plus", `${tag}: each request carries the package of the page it was sent from`);
+    await consistent(page, tag);
+  },
+  async "submit boundary: header link clicked and submitted in one task"(page, tag) {
+    // The router applies a link click later; whatever is sent must match the address at that moment.
+    await fillContact(page, "Ett meddelande före sidhuvudets länk.");
+    await page.evaluate(() => {
+      document.querySelector('header a[href="/kontakt"]').click();
+      document.querySelector("form.contact-form").requestSubmit();
+    });
+    await ready(page);
+    const outcome = await page.locator(".form-note-success, .form-note-error").first().innerText();
+    check(outcome.length > 0, `${tag}: the attempt is either sent or refused with a notice`);
+    await consistent(page, tag);
+  },
+  async "submit boundary: Enter pressed right after navigation"(page, tag) {
+    await fillContact(page, "Ett meddelande skickat med tangentbordet.");
+    await page.focus('input[name="email"]');
+    await page.evaluate((target) => history.pushState(null, "", target), `/kontakt${PLANNER}`);
+    await page.keyboard.press("Enter");
+    await ready(page);
+    await page.locator(".form-note-success, .form-note-error").first().waitFor();
+    // Sent or refused depends on timing; a stale package never leaves the page.
+    const sent = await requests(page);
+    check(sent.every((request) => request.body.packageId === null), `${tag}: no request carries package A after the Planner address`);
+    await consistent(page, tag);
+  },
+  async "import A → edit → import B → back to A"(page, tag) {
+    await page.fill('textarea[name="message"]', `${await page.inputValue('textarea[name="message"]')}\nMin egen rad.`);
+    await go(page, AUDIT);
+    await page.click(".contact-handoff-add");
+    const withB = (await observe(page)).message;
+    await go(page, PLANNER);
+    let state = await observe(page);
+    check(state.addButton === 0 && state.message === withB, `${tag}: A is neither offered nor repeated`);
+    await page.goBack();
+    await ready(page);
+    state = await observe(page);
+    check(state.addButton === 0 && state.message === withB, `${tag}: B is not offered again after back`);
+    const { payload } = await submit(page);
+    check(payload?.message === withB && (withB.match(/Omfattning: Två sidor/g) ?? []).length === 1, `${tag}: submits A once and B once`);
+  },
+  async "import A → delete → import B → back to A"(page, tag) {
+    await page.fill('textarea[name="message"]', "Jag skriver hellre själv.");
+    await go(page, AUDIT);
+    await page.click(".contact-handoff-add");
+    await go(page, PLANNER);
+    const state = await observe(page);
+    check(state.addButton === 0 && !state.message.includes("Omfattning"), `${tag}: the deleted A is not offered again`);
+    const { payload } = await submit(page);
+    check(payload?.message === state.message, `${tag}: submits without A`);
+  },
+  async "Contact → Packages and Process → back keeps the draft"(page, tag) {
+    await fillContact(page, "Text jag inte vill förlora.");
+    for (const href of ["/paket", "/process"]) {
+      await page.locator(`header a[href="${href}"]`).first().click();
+      await page.waitForURL(`**${href}`);
+      await page.goBack();
+      await page.waitForURL("**/kontakt?paket=webbpaket");
+      await ready(page);
+      const state = await observe(page);
+      check(state.message === "Text jag inte vill förlora." && state.banner.join() === "Webbpaket", `${tag}: draft and selection kept after ${href}`);
+      check(await page.inputValue('input[name="name"]') === "Testperson" && await page.inputValue('input[name="email"]') === "test@example.com", `${tag}: name and email kept after ${href}`);
+    }
+    // Returning by the header Contact link reconciles the address: no package, same draft.
+    await page.locator('header a[href="/paket"]').first().click();
+    await page.waitForURL("**/paket");
+    await page.locator('header a[href="/kontakt"]').first().click();
+    await ready(page);
+    const state = await observe(page);
+    check(state.message === "Text jag inte vill förlora." && state.banner.length === 0, `${tag}: the header Contact link keeps the draft without the package`);
+    const { payload } = await submit(page);
+    check(payload?.packageId === null && payload?.message === "Text jag inte vill förlora.", `${tag}: submits the kept draft for the current address`);
+  },
+  async "kept import draft is reconciled on return"(page, tag) {
+    await page.fill('textarea[name="message"]', `${await page.inputValue('textarea[name="message"]')}\nTillägg.`);
+    const edited = (await observe(page)).message;
+    await page.locator('header a[href="/process"]').first().click();
+    await page.waitForURL("**/process");
+    await page.goBack();
+    await ready(page);
+    const state = await observe(page);
+    check(state.message === edited && state.addButton === 0 && state.note?.includes("du har ändrat det sedan dess"), `${tag}: edited import kept, not re-imported or offered`);
+  },
+  async "submit → more typing → success"(page, tag) {
+    page.hold = true;
+    await fillContact(page, "Första versionen.");
+    await page.click('button[type="submit"]');
+    await page.waitForFunction(() => window.__contactRequests.length === 1);
+    await page.locator('textarea[name="message"]').pressSequentially(" Tillägg.");
+    page.release.shift()();
+    await page.waitForSelector(".form-note-success");
+    const note = await page.locator(".form-note-success").innerText();
+    check(note.includes("Ändringarna du gjort sedan dess har inte skickats"), `${tag}: says the earlier version was sent and later edits were not`);
+    check(await page.inputValue('textarea[name="message"]') === "Första versionen. Tillägg.", `${tag}: later edits kept`);
+    check(await page.inputValue('input[name="name"]') === "Testperson", `${tag}: name kept`);
+    const sent = await requests(page);
+    check(sent.length === 1 && sent[0].body.message === "Första versionen.", `${tag}: the request carried the first version only, and nothing was resent`);
+  },
+  async "submit → more typing → failure"(page, tag) {
+    page.hold = true;
+    page.failNext = true;
+    await fillContact(page, "Första versionen.");
+    await page.click('button[type="submit"]');
+    await page.waitForFunction(() => window.__contactRequests.length === 1);
+    await page.locator('textarea[name="message"]').pressSequentially(" Tillägg.");
+    page.release.shift()();
+    await page.waitForSelector(".form-note-error");
+    check(await page.inputValue('textarea[name="message"]') === "Första versionen. Tillägg." && await page.inputValue('input[name="email"]') === "test@example.com", `${tag}: everything kept after a failure`);
+    page.hold = false;
+    await page.click('button[type="submit"]');
+    await page.waitForSelector(".form-note-success");
+    check((await requests(page)).at(-1)?.body.message === "Första versionen. Tillägg.", `${tag}: sending again sends the current version`);
+  },
+  async "navigation while a request is in flight"(page, tag) {
+    page.hold = true;
+    await fillContact(page, "Om webbpaketet.");
+    await page.click('button[type="submit"]');
+    await page.waitForFunction(() => window.__contactRequests.length === 1);
+    await go(page, PLANNER);
+    check((await page.locator('button[type="submit"]').isDisabled()), `${tag}: still sending after navigation`);
+    await page.locator('header a[href="/paket"]').first().click();
+    await page.waitForURL("**/paket");
+    page.release.shift()();
+    await page.goBack();
+    await ready(page);
+    await page.waitForSelector(".form-note-success");
+    const sent = await requests(page);
+    check(sent.length === 1 && sent[0].body.packageId === "webbpaket" && sent[0].address === "paket=webbpaket", `${tag}: the request kept what it was sent with`);
+    check((await observe(page)).message === "", `${tag}: the unchanged draft ended when its request succeeded, also off the page`);
+  },
+  async "repeated submission attempts"(page, tag) {
+    page.hold = true;
+    await fillContact(page, "Ett meddelande som skickas en gång.");
+    const started = await page.evaluate(() => {
+      const form = document.querySelector("form.contact-form");
+      form.requestSubmit();
+      form.requestSubmit();
+      document.querySelector('button[type="submit"]').click();
+      return window.__contactRequests.length;
+    });
+    check(started === 1, `${tag}: one request for three attempts in one task`);
+    await page.locator('textarea[name="message"]').press("Enter");
+    await page.locator('input[name="name"]').press("Enter");
+    check((await requests(page)).length === 1, `${tag}: Enter while sending starts nothing`);
+    page.release.shift()();
+    await page.waitForSelector(".form-note-success");
+    check((await requests(page)).length === 1, `${tag}: still one request`);
+  },
+  async "success, then a genuinely new enquiry"(page, tag) {
+    await page.fill('textarea[name="message"]', "Jag skriver hellre själv.");
+    const { payload } = await submit(page);
+    check(payload?.message === "Jag skriver hellre själv.", `${tag}: first enquiry sent`);
+    await go(page, "");
+    await go(page, PLANNER);
+    const state = await observe(page);
+    check(state.message.includes("Omfattning: Två sidor") && state.note?.includes("har fyllts i"), `${tag}: the new enquiry imports the link deleted in the last one`);
+    check(await page.inputValue('input[name="name"]') === "", `${tag}: the new enquiry starts without the old name`);
+  },
+});
+
 const starts = {
   "package A → no package → package B": "?paket=webbpaket",
   "package link → Planner link": "?paket=webbpaket",
@@ -310,6 +610,23 @@ const starts = {
   "repeated navigation to the same handoff": PLANNER,
   "rejected Audit group with excess values": `?source=audit${"&finding=ZZ".repeat(5)}${"&score=1".repeat(4)}`,
   "near the message limit": "",
+  "submit boundary: package A → Planner": "?paket=webbpaket",
+  "submit boundary: package A → Audit": "?paket=webbpaket",
+  "submit boundary: package A → package B": "?paket=webbpaket",
+  "submit boundary: package A → queryless Contact": "?paket=webbpaket",
+  "submit boundary: rapid navigation": "?paket=webbpaket",
+  "submit boundary: back and forward, submitted from popstate": "?paket=webbpaket",
+  "submit boundary: header link clicked and submitted in one task": "?paket=webbpaket",
+  "submit boundary: Enter pressed right after navigation": "?paket=webbpaket",
+  "import A → edit → import B → back to A": PLANNER,
+  "import A → delete → import B → back to A": PLANNER,
+  "Contact → Packages and Process → back keeps the draft": "?paket=webbpaket",
+  "kept import draft is reconciled on return": PLANNER,
+  "submit → more typing → success": "",
+  "submit → more typing → failure": "",
+  "navigation while a request is in flight": "?paket=webbpaket",
+  "repeated submission attempts": "",
+  "success, then a genuinely new enquiry": PLANNER,
 };
 
 for (const engine of engines) {
