@@ -14,6 +14,8 @@ export const MAX_VALUES_PER_FIELD = 3;
  * customer's own text.
  */
 export const PREFILL_BUDGET = 4_000;
+/** The contact form's message limit, enforced by the field and the server. */
+export const MESSAGE_LIMIT = 5_000;
 
 export type FieldReading = {
   /** The parameter appears in the link, even empty or bare. */

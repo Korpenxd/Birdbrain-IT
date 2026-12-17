@@ -3326,7 +3326,7 @@ html[data-theme="light"] .contact-form .form-note.form-note-error {
   text-underline-offset: 3px;
 }
 
-.contact-form .contact-fallback-copy {
+.contact-form :is(.contact-fallback-copy, .contact-handoff-add) {
   min-height: 44px;
   padding: 0 18px;
   border: 1px solid var(--line-bright);
@@ -3341,13 +3341,13 @@ html[data-theme="light"] .contact-form .form-note.form-note-error {
 }
 
 @media (hover: hover) {
-  .contact-form .contact-fallback-copy:hover {
+  .contact-form :is(.contact-fallback-copy, .contact-handoff-add):hover {
     border-color: var(--accent);
     background: var(--tint);
   }
 }
 
-.contact-form .contact-fallback-copy:active {
+.contact-form :is(.contact-fallback-copy, .contact-handoff-add):active {
   background: var(--tint-strong);
 }
 
@@ -3371,16 +3371,16 @@ html[data-theme="light"] .contact-form .form-note.form-note-error {
   color: var(--muted);
 }
 
-.contact-planner-handoff {
+.contact-handoff {
   display: grid;
   gap: 8px;
 }
 
-.contact-planner-handoff :is(p, ul) {
+.contact-handoff :is(p, ul) {
   margin: 0;
 }
 
-.contact-planner-handoff ul {
+.contact-handoff ul {
   padding-left: 1.2em;
 }
 

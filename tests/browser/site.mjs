@@ -178,7 +178,7 @@ for (const engine of engines) {
     { name: "empty Audit marker beside a package", lang: "sv", query: "source=&paket=webbpaket", planner: false, packageId: null, text: ["Paket som nämns i länken: Webbpaket", "inte kunde läsas och inte togs med: källa, webbplats."] },
     { name: "Audit and Planner together", lang: "en", query: q([["source", "audit"], ["site", "https://example.com/"], ["score", "82"], ["finding", "Page title: Add a clear title."], ["planner", planner], ["lang", "en"], ["scope", "Two pages"], ["paket", "webbpaket"], ["estimate", "11 900 kr"]]), planner: true, packageId: null, text: ["From the website audit:", "Website:\nhttps://example.com/", "• Page title: Add a clear title.", "From the Website Planner:", "Package preferred in the Planner: Website Package", "Planner summary:\n" + planner], note: ["filled in with details from the Planner and the website audit."], absent: ["Selected package"] },
     { name: "Audit and Planner over the budget", lang: "sv", query: q([["source", "audit"], ["site", "https://example.com/"], ["finding", "Sidtitel saknas."], ["planner", `https://planner.birdbrain.it/?step=summary#plan=${"a".repeat(7_900)}`], ["scope", "Två sidor"]]), planner: true, packageId: null, text: ["Webbplats:\nhttps://example.com/", "• Sidtitel saknas.", "Omfattning: Två sidor", "Utelämnat för att meddelandet inte skulle bli för långt: länk till sammanfattningen."], note: ["uppgifter från planeraren och webbplatsanalysen.", "Det som inte kunde tas med anges i meddelandet."], absent: ["aaaaaaaaaa"], append: 1_000 },
-    { name: "Planner link when the message field already has text", lang: "sv", query: q([["planner", planner], ["scope", "En sida"], ["paket", "webbpaket"]]), planner: true, packageId: null, preset: "Mitt eget meddelande.", text: ["Mitt eget meddelande."], absent: ["Webbplatsplaneraren"], note: ["Uppgifterna från länken lades inte till, eftersom meddelandefältet redan innehöll text."] },
+    { name: "Planner link when the message field already has text", lang: "sv", query: q([["planner", planner], ["scope", "En sida"], ["paket", "webbpaket"]]), planner: true, packageId: null, preset: "Mitt eget meddelande.", text: ["Mitt eget meddelande."], absent: ["Webbplatsplaneraren"], note: ["Meddelandet innehåller redan din text, så uppgifterna från länken har inte lagts till.", "Lägg till uppgifterna från länken"] },
   ];
   for (const link of contactLinks) {
     const context = await newContext(browser, { lang: "sv", theme: "dark", width: 390 });
@@ -198,6 +198,11 @@ for (const engine of engines) {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
     });
     await page.goto(`${baseUrl}/kontakt?${link.query}`, { waitUntil: "networkidle" });
+    // The form's own readiness signal: it has applied this URL (selection, import, language).
+    await page.waitForFunction(() => {
+      const form = document.querySelector("form.contact-form");
+      return form?.dataset.contactReady === "true" && form.dataset.contactSearch === new URLSearchParams(location.search).toString();
+    }, null, { timeout: 10_000 });
     const tag = `${engine} contact link ${link.name}`;
     let message = await page.inputValue('textarea[name="message"]');
     if (link.preset) check(message === link.preset, `${tag}: existing text kept exactly`);
@@ -206,7 +211,7 @@ for (const engine of engines) {
     for (const text of link.absent ?? []) check(!message.includes(text), `${tag}: message lacks "${text}"`);
     check(await page.evaluate(() => document.documentElement.lang) === link.lang, `${tag}: page language ${link.lang}`);
     check(await page.locator(".contact-planner-handoff").count() === (link.planner ? 1 : 0), `${tag}: Planner note ${link.planner ? "shown" : "absent"}`);
-    check(await page.locator(".contact-package-context:not(.contact-planner-handoff)").count() === (link.packageId ? 1 : 0), `${tag}: selected-package banner ${link.packageId ? "shown" : "absent"}`);
+    check(await page.locator(".contact-package-selection").count() === (link.packageId ? 1 : 0), `${tag}: selected-package banner ${link.packageId ? "shown" : "absent"}`);
     if (link.planner) {
       const noteText = await page.locator(".contact-planner-handoff").innerText();
       check(noteText.includes("11 900 kr") && noteText.includes("21 900 kr"), `${tag}: today's packages from the website's configuration`);

@@ -3,7 +3,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { MoonStar, SunMedium } from "lucide-react";
 import {
   createContext,
@@ -11,15 +11,18 @@ import {
   type FormEvent,
   type MouseEvent,
   type ReactNode,
+  Suspense,
+  useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
 } from "react";
 import { getPageRavenNetwork } from "./raven-networks";
-import { buildContactPrefill, contactLinkContext } from "../lib/contact-link";
-import type { SectionId } from "../lib/contact-fields";
+import { contactReducer, handoffNotice, initialContactState, type HandoffNotice } from "../lib/contact-state";
 import { BRAND, LEGAL_ENTITY } from "../lib/company";
 import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
 import { getWebsitePackage, WEBSITE_PACKAGES, type WebsitePackageId } from "../lib/packages";
@@ -831,29 +834,32 @@ async function copyText(text: string) {
   }
 }
 
-/** Describes what a Planner handoff actually put in the message, then its terms. */
-function plannerHandoffNote(handoff: { included: SectionId[]; incomplete: boolean } | null, sv: boolean) {
-  const terms = sv
-    ? "Planerarens paketval är ett önskemål, och dess uppskattning är vägledande och inte bindande."
-    : "The package chosen in the Planner is a preference, and its estimate is indicative and not binding.";
-  if (!handoff) {
-    return `${sv
-      ? "Uppgifterna från länken lades inte till, eftersom meddelandefältet redan innehöll text."
-      : "The details from the link were not added, because the message field already had text."} ${terms}`;
-  }
-  const planner = handoff.included.includes("planner");
-  const audit = handoff.included.includes("audit");
+/** Describes what the message holds from the current link, in the interface language. */
+function handoffNoticeText(notice: HandoffNotice, sv: boolean) {
+  const planner = notice.included.includes("planner");
+  const audit = notice.included.includes("audit");
   const sources = sv
     ? [planner && "planeraren", audit && "webbplatsanalysen"].filter(Boolean).join(" och ")
     : [planner && "the Planner", audit && "the website audit"].filter(Boolean).join(" and ");
-  const parts = [
-    sources
+  if (notice.kind === "pending") {
+    return sv
+      ? "Meddelandet innehåller redan din text, så uppgifterna från länken har inte lagts till."
+      : "The message already has your text, so the details from the link have not been added.";
+  }
+  const lead = !sources
+    ? (sv ? "Länken innehöll inga uppgifter som kunde fyllas i." : "The link held no details that could be filled in.")
+    : notice.kind === "filled"
       ? (sv ? `Meddelandet nedan har fyllts i med uppgifter från ${sources}.` : `The message below has been filled in with details from ${sources}.`)
-      : (sv ? "Länken innehöll inga uppgifter som kunde fyllas i." : "The link held no details that could be filled in."),
-    handoff.incomplete && (sv ? "Det som inte kunde tas med anges i meddelandet." : "What could not be included is named in the message."),
-    terms,
-  ];
-  return parts.filter(Boolean).join(" ");
+      : (sv ? `Meddelandet fylldes i med uppgifter från ${sources}, och du har ändrat det sedan dess.` : `The message was filled in with details from ${sources}, and you have changed it since.`);
+  const omitted = notice.incomplete ? (sv ? " Det som inte kunde tas med anges i meddelandet." : " What could not be included is named in the message.") : "";
+  return `${lead}${omitted}`;
+}
+
+/** Reports the URL query on every navigation, including back and forward. Renders nothing. */
+function ContactLinkWatcher({ onSearch }: { onSearch: (search: string) => void }) {
+  const search = useSearchParams().toString();
+  useEffect(() => onSearch(search), [search, onSearch]);
+  return null;
 }
 
 function autoResizeTextarea(textarea: HTMLTextAreaElement) {
@@ -869,9 +875,11 @@ export function ContactForm() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-  const [selectedPackageId, setSelectedPackageId] = useState<WebsitePackageId | null>(null);
-  // A Planner handoff, and what its prefill put in the message (null: not added, the field already had text).
-  const [plannerHandoff, setPlannerHandoff] = useState<{ included: SectionId[]; incomplete: boolean } | null | false>(false);
+  // Selection, imported context, the draft and who owns it: one reducer, see app/lib/contact-state.ts.
+  const [contact, dispatch] = useReducer(contactReducer<WebsitePackageId>, undefined, initialContactState<WebsitePackageId>);
+  const selectedPackageId = contact.selection;
+  const notice = handoffNotice(contact);
+  const showHandoffNote = notice !== null || Boolean(contact.integration?.planner);
 
   const [submitState, setSubmitState] = useState<
     "idle" | "sending" | "success" | "error"
@@ -909,29 +917,33 @@ export function ContactForm() {
     ? <span className="field-error" id={`contact-${name}-error`}>{fieldErrors[name]}</span>
     : null;
 
+  // A URL `lang` is a preference for that navigation only: applied when the
+  // URL changes, never again on later renders, so the language toggle wins.
+  const setLangRef = useRef(setLang);
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    // Only a website package link is a verified package selection. In any
-    // integration handoff a package is a stated preference in the message.
-    const context = contactLinkContext(window.location.search, WEBSITE_PACKAGES);
-    queueMicrotask(() => {
-      setSelectedPackageId(context.kind === "website-package" ? context.packageId : null);
-    });
-
-    const requestedLanguage = params.get("lang");
-    if (requestedLanguage === "sv" || requestedLanguage === "en") setLang(requestedLanguage);
-
-    const textarea = messageRef.current;
-    if (!textarea) return;
-    const prefill = buildContactPrefill(window.location.search, WEBSITE_PACKAGES);
-    // The effect runs again when the language changes; the field then holds this same prefill.
-    const applied = prefill !== null && (!textarea.value.trim() || textarea.value === prefill.text);
-    if (applied) textarea.value = prefill.text;
-    if (context.kind === "integration" && context.planner) {
-      queueMicrotask(() => setPlannerHandoff(applied ? { included: prefill.included, incomplete: prefill.incomplete } : null));
-    }
-    autoResizeTextarea(textarea);
+    setLangRef.current = setLang;
   }, [setLang]);
+  const handleSearch = useCallback((search: string) => {
+    const requestedLanguage = new URLSearchParams(search).get("lang");
+    if (requestedLanguage === "sv" || requestedLanguage === "en") setLangRef.current(requestedLanguage);
+    dispatch({ type: "navigate", search, packages: WEBSITE_PACKAGES, restoredDraft: messageRef.current?.value ?? "" });
+  }, []);
+
+  // The field mirrors the reducer's draft. Only actions change the draft, and
+  // the customer's input reaches the reducer as an "edit" action.
+  // Until the first URL is applied the field is left alone: text the browser
+  // restored into it is read by that first "navigate". After the field is
+  // written, and before paint, the form records which URL it now reflects:
+  // data-contact-search is the observable readiness signal.
+  useLayoutEffect(() => {
+    const textarea = messageRef.current;
+    const form = formRef.current;
+    if (!textarea || !form || contact.search === null) return;
+    if (textarea.value !== contact.draft) textarea.value = contact.draft;
+    autoResizeTextarea(textarea);
+    form.dataset.contactSearch = contact.search;
+    form.dataset.contactReady = "true";
+  }, [contact.draft, contact.search]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -962,6 +974,7 @@ export function ContactForm() {
       }
 
       form.reset();
+      dispatch({ type: "sent" });
       if (messageRef.current) autoResizeTextarea(messageRef.current);
       setSubmitState("success");
     } catch (error) {
@@ -992,21 +1005,46 @@ export function ContactForm() {
       onInput={clearInvalid}
       aria-busy={submitState === "sending"}
     >
-      {plannerHandoff !== false && (
-        <div className="contact-package-context contact-planner-handoff" role="status">
-          <p>{plannerHandoffNote(plannerHandoff, sv)}</p>
-          <p>{sv ? "Paketen i dag, exklusive moms:" : "Packages today, excluding VAT:"}</p>
-          <ul>
-            {WEBSITE_PACKAGES.map((item) => (
-              <li key={item.id}>
-                <strong>{item.name[sv ? "sv" : "en"]}</strong> {item.priceExVat}, {item.pages[sv ? "sv" : "en"].toLowerCase()}
-              </li>
-            ))}
-          </ul>
+      <Suspense fallback={null}>
+        <ContactLinkWatcher onSearch={handleSearch} />
+      </Suspense>
+      {showHandoffNote && (
+        <div className={`contact-package-context contact-handoff${contact.integration?.planner ? " contact-planner-handoff" : ""}`} role="status">
+          {notice && <p>{handoffNoticeText(notice, sv)}</p>}
+          {notice?.kind === "pending" && (notice.fits ? (
+            <p>
+              <button type="button" className="contact-handoff-add" onClick={() => dispatch({ type: "add-pending" })}>
+                {sv ? "Lägg till uppgifterna från länken" : "Add the details from the link"}
+              </button>
+            </p>
+          ) : (
+            <p>
+              {sv
+                ? "De får inte plats, eftersom meddelandet då skulle bli längre än 5 000 tecken."
+                : "They do not fit, as the message would then be longer than 5,000 characters."}
+            </p>
+          ))}
+          {contact.integration?.planner && (
+            <>
+              <p>
+                {sv
+                  ? "Planerarens paketval är ett önskemål, och dess uppskattning är vägledande och inte bindande."
+                  : "The package chosen in the Planner is a preference, and its estimate is indicative and not binding."}
+              </p>
+              <p>{sv ? "Paketen i dag, exklusive moms:" : "Packages today, excluding VAT:"}</p>
+              <ul>
+                {WEBSITE_PACKAGES.map((item) => (
+                  <li key={item.id}>
+                    <strong>{item.name[sv ? "sv" : "en"]}</strong> {item.priceExVat}, {item.pages[sv ? "sv" : "en"].toLowerCase()}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       )}
       {selectedPackageId && (
-        <div className="contact-package-context" role="status">
+        <div className="contact-package-context contact-package-selection" role="status">
           <span>{sv ? "Valt paket" : "Selected package"}</span>
           <strong>
             {sv
@@ -1055,6 +1093,7 @@ export function ContactForm() {
           ref={messageRef}
           name="message"
           onInput={(event) => autoResizeTextarea(event.currentTarget)}
+          onChange={(event) => dispatch({ type: "edit", text: event.currentTarget.value })}
           rows={5}
           placeholder={
             sv

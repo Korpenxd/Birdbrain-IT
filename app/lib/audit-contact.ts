@@ -1,4 +1,4 @@
-import { addField, emptySection, readField, type FieldReading, type HandoffSection, type Locale, type Localized } from "./contact-fields.ts";
+import { addField, emptySection, MAX_VALUES_PER_FIELD, readField, type FieldReading, type HandoffSection, type Locale, type Localized } from "./contact-fields.ts";
 
 const MAX_SITE_LENGTH = 320;
 const MAX_FINDING_LENGTH = 160;
@@ -91,6 +91,8 @@ export function auditHandoffSection(params: URLSearchParams, locale: Locale): Ha
     for (const name of AUDIT_FIELDS) {
       const unusable = name === "source" ? !sourceValid : name === "site" ? !site : sent(name);
       if (unusable) section.rejected.push(NAMES[name]);
+      // The excess disclosure survives the rejection; only the field is named.
+      if (params.getAll(name).filter((value) => value.trim() !== "").length > MAX_VALUES_PER_FIELD) section.excess.push(NAMES[name]);
     }
     return section;
   }

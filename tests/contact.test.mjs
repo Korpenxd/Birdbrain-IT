@@ -218,11 +218,11 @@ test("contact message textarea auto-resizes and preserves prefill/reset behavior
   );
   assert.match(
     component,
-    /buildContactPrefill\(window\.location\.search, WEBSITE_PACKAGES\)[\s\S]*?if \(applied\) textarea\.value = prefill\.text;[\s\S]*?autoResizeTextarea\(textarea\)/,
+    /dispatch\(\{ type: "navigate", search, packages: WEBSITE_PACKAGES[\s\S]*?if \(textarea\.value !== contact\.draft\) textarea\.value = contact\.draft;\s*autoResizeTextarea\(textarea\)/,
   );
   assert.match(
     component,
-    /form\.reset\(\);\s*if \(messageRef\.current\) autoResizeTextarea\(messageRef\.current\)/,
+    /form\.reset\(\);\s*dispatch\(\{ type: "sent" \}\);\s*if \(messageRef\.current\) autoResizeTextarea\(messageRef\.current\)/,
   );
   assert.match(
     css,

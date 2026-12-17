@@ -26,8 +26,10 @@ The browser suite needs Playwright's browsers (`npx playwright-core install`).
 It checks both languages and themes, desktop and phone widths, the document
 language, accessibility (axe, WCAG 2.1 AA), keyboard focus, reduced motion,
 the contact form against a mocked API, old and new Planner handoffs, the value
-calculator, and security headers, and then runs the mobile menu suite in all
-three engines. Run it against a production build: the dev
+calculator, and security headers. It then runs the contact flow suite
+(`tests/browser/contact-flow.mjs`: navigation, back and forward, language
+changes and drafts, waiting on the form's `data-contact-search` readiness
+signal) and the mobile menu suite, each in all three engines. Run it against a production build: the dev
 server shows placeholders on purpose and has no CSP, so it fails there.
 
 CI uses no secrets and needs no other repository. The cross-check with the
