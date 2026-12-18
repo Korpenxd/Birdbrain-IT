@@ -59,6 +59,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="sv" suppressHydrationWarning>
       <head>
+        <meta name="business-profile-verification" content="bv9RoPtWuC5LA5jDLzvlho9luzWD6gufWt1hUvEnkVQ">
         <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
       </head>
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
