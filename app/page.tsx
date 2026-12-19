@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Arrow, CtaStrip, ProjectCard, Raven, useLanguage } from "./components/site-shell";
 import { ValueJourney } from "./components/value";
 import { WEBSITE_PACKAGES } from "./lib/packages";
+import { CAPABILITIES, EVALUATION_TEXT } from "./lib/release-profile";
 import { projects } from "./lib/projects";
 
 // What a customer gets from the work, in the order a visitor experiences it.
@@ -118,6 +119,7 @@ export default function Home() {
               ? "Två paket med bestämd omfattning och ett fast engångspris. Större projekt offereras individuellt."
               : "Two packages with a defined scope and a fixed one-time price. Larger projects are quoted individually."}
           </p>
+          {!CAPABILITIES.offersAvailable && <p className="evaluation-context">{EVALUATION_TEXT.packages[sv ? "sv" : "en"]}</p>}
           <ul>
             {WEBSITE_PACKAGES.map((item, index) => (
               <li key={item.id}>

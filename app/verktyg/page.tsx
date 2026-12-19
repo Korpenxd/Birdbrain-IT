@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { Accessibility, ExternalLink, Gauge, Search, ShieldCheck } from "lucide-react";
 import { CtaStrip, useLanguage } from "../components/site-shell";
+import { CAPABILITIES, EVALUATION_TEXT } from "../lib/release-profile";
 
 type Tool = {
   id: "planner" | "audit";
@@ -386,6 +387,10 @@ function ToolGraphic({
 }
 
 function ToolAction({ tool, sv }: { tool: Tool; sv: boolean }) {
+  if (!CAPABILITIES.liveTools) {
+    // Evaluation branch: the live Planner and Audit are never opened, so no share links or audits are created.
+    return <p className="tool-directory-unavailable">{EVALUATION_TEXT.toolUnavailable[sv ? "sv" : "en"]}</p>;
+  }
   return (
     <a
       className="button button-primary tool-directory-action"

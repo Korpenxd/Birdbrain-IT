@@ -22,6 +22,11 @@ const pages = ["/", "/tjanster", "/paket", "/arbete", "/arbete/pixelmani", "/om-
 const headings = { "/integritet": { sv: "Integritetspolicy", en: "Privacy policy" } };
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+// Evaluation branch: submission checks follow the release profile. With enquiries switched off,
+// the form must send nothing and say so; the commercial checks run unchanged otherwise.
+const { CAPABILITIES } = await import("../../app/lib/release-profile.ts");
+const sendsEnquiries = CAPABILITIES.contactSubmissions;
+
 let passed = 0;
 let failed = 0;
 function check(ok, label) {
@@ -139,6 +144,14 @@ for (const engine of engines) {
     await page.fill('input[name="email"]', "test@example.com");
     await page.fill('textarea[name="message"]', "Ett testmeddelande från webbläsartesterna.");
     await page.click('button[type="submit"]');
+    if (!sendsEnquiries) {
+      await page.waitForSelector(".form-note-success", { timeout: 10000 }).catch(() => {});
+      const note = await page.locator(".form-note-success").innerText().catch(() => "");
+      check(note.includes("demonstration"), `${engine} contact form (evaluation, mock ${status}): demo message says nothing was sent`);
+      check(received === null, `${engine} contact form (evaluation, mock ${status}): no request leaves the page`);
+      await context.close();
+      continue;
+    }
     if (expectSuccess) {
       await page.waitForSelector(".form-note-success", { timeout: 10000 }).catch(() => {});
       check(await page.locator(".form-note-success").count() > 0, `${engine} contact form: success message (mocked 200)`);
@@ -233,8 +246,13 @@ for (const engine of engines) {
     if (!message) await page.fill('textarea[name="message"]', "Ett testmeddelande från webbläsartesterna.");
     await page.click('button[type="submit"]');
     await page.waitForSelector(".form-note-success", { timeout: 10000 }).catch(() => {});
-    check(received !== null && received.packageId === link.packageId, `${tag}: submits package ${link.packageId}`);
-    check(received?.message === (message || "Ett testmeddelande från webbläsartesterna."), `${tag}: submits the message exactly as shown`);
+    if (sendsEnquiries) {
+      check(received !== null && received.packageId === link.packageId, `${tag}: submits package ${link.packageId}`);
+      check(received?.message === (message || "Ett testmeddelande från webbläsartesterna."), `${tag}: submits the message exactly as shown`);
+    } else {
+      check(received === null, `${tag}: sends nothing (evaluation profile)`);
+      check(await page.locator(".form-note-success").count() > 0, `${tag}: shows the demonstration confirmation`);
+    }
     await context.close();
   }
 

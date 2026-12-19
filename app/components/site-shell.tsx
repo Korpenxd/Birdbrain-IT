@@ -24,7 +24,8 @@ import {
 } from "react";
 import { getPageRavenNetwork } from "./raven-networks";
 import { contactReducer, handoffNotice, initialContactState, type ContactAction, type ContactState, type HandoffNotice } from "../lib/contact-state";
-import { BRAND, LEGAL_ENTITY } from "../lib/company";
+import { authorisedCompanyAttribution, BRAND, LEGAL_ENTITY } from "../lib/company";
+import { CAPABILITIES, EVALUATION, EVALUATION_TEXT } from "../lib/release-profile";
 import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
 import { getWebsitePackage, WEBSITE_PACKAGES, type WebsitePackageId } from "../lib/packages";
 import { projectPath, type LocalizedText, type Project, type ProjectAccent } from "../lib/projects";
@@ -391,6 +392,23 @@ function LanguageToggle({
   );
 }
 
+/** Evaluation branch: the company line appears only once its attribution is authorised. */
+function EvaluationFooterNote({ lang }: { lang: "sv" | "en" }) {
+  const attribution = authorisedCompanyAttribution();
+  return (
+    <>
+      {attribution && (
+        <p>
+          {lang === "sv"
+            ? `${BRAND.name} drivs av ${attribution.legalName}, org.nr ${attribution.organisationNumber}, säte ${attribution.registeredMunicipality}.`
+            : `${BRAND.name} is run by ${attribution.legalName}, reg. no. ${attribution.organisationNumber}, registered office ${attribution.registeredMunicipality}.`}
+        </p>
+      )}
+      <p>{EVALUATION_TEXT.footer[lang]}</p>
+    </>
+  );
+}
+
 function SiteFooter() {
   const pathname = usePathname();
   const { lang } = useLanguage();
@@ -417,14 +435,20 @@ function SiteFooter() {
           {lang === "sv" ? "Byggt med omtanke i Alingsås." : "Thoughtfully built in Alingsås."}
         </span>
       </p>
-      <div className="footer-legal" aria-label={lang === "sv" ? "Företagsuppgifter" : "Company details"} role="group">
-        {hasLegalValue(LEGAL_ENTITY.legalName) && (
-          <p>
-            {lang === "sv" ? `${BRAND.name} drivs av ` : `${BRAND.name} is run by `}
-            <LegalValue field={LEGAL_ENTITY.legalName} lang={lang} />.
-          </p>
+      <div className="footer-legal" aria-label={lang === "sv" ? "Om webbplatsen" : "About this website"} role="group">
+        {EVALUATION ? (
+          <EvaluationFooterNote lang={lang} />
+        ) : (
+          <>
+            {hasLegalValue(LEGAL_ENTITY.legalName) && (
+              <p>
+                {lang === "sv" ? `${BRAND.name} drivs av ` : `${BRAND.name} is run by `}
+                <LegalValue field={LEGAL_ENTITY.legalName} lang={lang} />.
+              </p>
+            )}
+            <CompanyDetails className="footer-legal-details" lang={lang} fields={["organisationNumber", "registeredMunicipality", "vatNumber"]} />
+          </>
         )}
-        <CompanyDetails className="footer-legal-details" lang={lang} fields={["organisationNumber", "registeredMunicipality", "vatNumber"]} />
         <Link href="/integritet" aria-current={pathname === "/integritet" ? "page" : undefined}>
           {lang === "sv" ? "Integritetspolicy" : "Privacy policy"}
         </Link>
@@ -751,11 +775,14 @@ export function CtaStrip({
 }) {
   const { lang } = useLanguage();
   const sv = lang === "sv";
+  // Evaluation branch: invites feedback instead of projects, with no reply-time promise.
+  const heading = EVALUATION ? EVALUATION_TEXT.ctaTitle : title;
+  const lead = EVALUATION ? EVALUATION_TEXT.ctaText : text;
   return (
     <section className="closing-cta">
       <div>
-        <h2>{sv ? title.sv : title.en}</h2>
-        <p>{sv ? text.sv : text.en}</p>
+        <h2>{sv ? heading.sv : heading.en}</h2>
+        <p>{sv ? lead.sv : lead.en}</p>
       </div>
       <div className="closing-cta-actions">
         <Link className="button button-primary" href="/kontakt">
@@ -867,6 +894,12 @@ function ContactDraftProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "submit-start", id, revision: snapshot.revision });
     void (async () => {
       try {
+        if (!CAPABILITIES.contactSubmissions) {
+          // Evaluation branch: demonstration only. Nothing leaves the browser.
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          dispatch({ type: "submit-succeeded", id });
+          return;
+        }
         const response = await fetch("/api/contact", {
           method: "POST",
           headers: {
@@ -1280,12 +1313,19 @@ export function ContactForm() {
         />
       </label>
 
-      <p className="form-privacy-note">
-        {sv
-          ? "Jag använder dina uppgifter för att svara dig. Leder förfrågan inte till ett uppdrag raderas den normalt sex månader efter vår senaste kontakt. "
-          : "I use your details to reply to you. If the enquiry does not lead to a project, it is normally deleted six months after our last contact. "}
-        <Link href="/integritet">{sv ? "Läs integritetspolicyn" : "Read the privacy policy"}</Link>
-      </p>
+      {CAPABILITIES.contactSubmissions ? (
+        <p className="form-privacy-note">
+          {sv
+            ? "Jag använder dina uppgifter för att svara dig. Leder förfrågan inte till ett uppdrag raderas den normalt sex månader efter vår senaste kontakt. "
+            : "I use your details to reply to you. If the enquiry does not lead to a project, it is normally deleted six months after our last contact. "}
+          <Link href="/integritet">{sv ? "Läs integritetspolicyn" : "Read the privacy policy"}</Link>
+        </p>
+      ) : (
+        <p className="form-privacy-note">
+          {EVALUATION_TEXT.contactForm[sv ? "sv" : "en"]}{" "}
+          <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
+        </p>
+      )}
 
       <button
         className="button button-primary button-full"
@@ -1314,9 +1354,11 @@ export function ContactForm() {
 
       {contact.outcome === "sent" && (
         <p className="form-note form-note-success" role="status">
-          {sv
-            ? "Tack! Ditt meddelande har skickats."
-            : "Thank you! Your message has been sent."}
+          {!CAPABILITIES.contactSubmissions
+            ? EVALUATION_TEXT.contactDone[sv ? "sv" : "en"]
+            : sv
+              ? "Tack! Ditt meddelande har skickats."
+              : "Thank you! Your message has been sent."}
         </p>
       )}
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { ContactForm, Raven, useLanguage } from "../components/site-shell";
+import { EVALUATION, EVALUATION_TEXT } from "../lib/release-profile";
 
 export default function ContactPage() {
   const { lang } = useLanguage();
@@ -28,17 +29,20 @@ export default function ContactPage() {
             <dt>{sv ? "E-post" : "Email"}</dt>
             <dd><a href="mailto:Hello@birdbrain.it">Hello@birdbrain.it</a></dd>
           </div>
-          <div>
-            <dt>{sv ? "Svarstid" : "Reply time"}</dt>
-            <dd>{sv ? "Vanligtvis inom 24 timmar" : "Usually within 24 hours"}</dd>
-          </div>
+          {/* Evaluation branch: no reply-time promise while commissions are not taken. */}
+          {!EVALUATION && (
+            <div>
+              <dt>{sv ? "Svarstid" : "Reply time"}</dt>
+              <dd>{sv ? "Vanligtvis inom 24 timmar" : "Usually within 24 hours"}</dd>
+            </div>
+          )}
           <div>
             <dt>{sv ? "Plats" : "Location"}</dt>
             <dd>{sv ? "Alingsås, Sverige" : "Alingsås, Sweden"}</dd>
           </div>
           <div>
             <dt>{sv ? "Tillgänglighet" : "Availability"}</dt>
-            <dd>{sv ? "Öppen för nya projekt" : "Open for new projects"}</dd>
+            <dd>{EVALUATION ? EVALUATION_TEXT.availability[lang] : sv ? "Öppen för nya projekt" : "Open for new projects"}</dd>
           </div>
         </dl>
         <ContactForm />

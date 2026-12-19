@@ -71,6 +71,26 @@ export const LEGAL_ENTITY: Readonly<Record<LegalFieldId, LegalField>> = {
   },
 };
 
+/**
+ * Evaluation branch: company attribution for the portfolio version.
+ * The values are the owner's statement of 2026-12-19 and are not documentarily
+ * verified. They are shown only once the registered owner has authorised the
+ * attribution: set `authorisedOn` to the date of that authorisation (never a
+ * guessed date). Nothing here counts as a confirmation for the commercial gate,
+ * and no address or VAT number is included.
+ */
+export const COMPANY_ATTRIBUTION = {
+  legalName: "Marquard Holding AB",
+  organisationNumber: "559604-0880",
+  registeredMunicipality: "Alingsås",
+  authorisedOn: null as string | null,
+} as const;
+
+/** The attribution to show, or null while it is not authorised. */
+export function authorisedCompanyAttribution(today = new Date()) {
+  return isConfirmationDate(COMPANY_ATTRIBUTION.authorisedOn, today) ? COMPANY_ATTRIBUTION : null;
+}
+
 /** Date the privacy policy takes effect. Set when it is published. */
 export const PRIVACY_POLICY_EFFECTIVE: LegalField = {
   value: null,

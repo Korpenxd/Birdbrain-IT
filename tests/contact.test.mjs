@@ -25,6 +25,12 @@ globalThis.fetch = async (input, init) => {
   return Response.json(providerResponse.body, { status: providerResponse.status });
 };
 
+// Evaluation branch: these tests cover the commercial contact route. They run unchanged whenever
+// the release profile sends enquiries, and are skipped in the evaluation profile, whose own
+// expectations for the same requests are in tests/evaluation-profile.test.mjs.
+const { CAPABILITIES } = await import("../app/lib/release-profile.ts");
+const commercialRoute = CAPABILITIES.contactSubmissions ? {} : { skip: "evaluation profile: commercial contact route disabled (see evaluation-profile.test.mjs)" };
+
 const workerUrl = new URL("../dist/server/index.js", import.meta.url);
 workerUrl.searchParams.set("contact-test", `${process.pid}-${Date.now()}`);
 const { default: worker } = await import(workerUrl.href);
@@ -70,7 +76,7 @@ const validContact = {
   website: "",
 };
 
-test("normal and known package contacts reach Resend with the expected context", async () => {
+test("normal and known package contacts reach Resend with the expected context", commercialRoute, async () => {
   const cases = [
     [undefined, "Ny Birdbrain IT-förfrågan", null],
     ["webbpaket", "Ny Webbpaket-förfrågan", "Gäller: Webbpaket"],
@@ -89,14 +95,14 @@ test("normal and known package contacts reach Resend with the expected context",
   }
 });
 
-test("unknown packages are ignored instead of breaking contact delivery", async () => {
+test("unknown packages are ignored instead of breaking contact delivery", commercialRoute, async () => {
   const response = await postContact({ ...validContact, packageId: "unknown" });
   assert.equal(response.status, 200);
   assert.match(providerRequests[0].subject, /Ny Birdbrain IT-förfrågan/);
   assert.doesNotMatch(providerRequests[0].text, /Gäller:/);
 });
 
-test("malformed JSON is rejected before contacting the provider", async () => {
+test("malformed JSON is rejected before contacting the provider", commercialRoute, async () => {
   const originalWarn = console.warn;
   console.warn = () => {};
 
@@ -110,7 +116,7 @@ test("malformed JSON is rejected before contacting the provider", async () => {
   }
 });
 
-test("requests the form never makes are refused before contacting the provider", async () => {
+test("requests the form never makes are refused before contacting the provider", commercialRoute, async () => {
   const originalWarn = console.warn;
   console.warn = () => {};
 
@@ -130,7 +136,7 @@ test("requests the form never makes are refused before contacting the provider",
   }
 });
 
-test("missing required configuration returns a safe 500 without calling Resend", async () => {
+test("missing required configuration returns a safe 500 without calling Resend", commercialRoute, async () => {
   delete process.env.RESEND_API_KEY;
   delete process.env.CONTACT_TO;
   const logged = [];
@@ -152,7 +158,7 @@ test("missing required configuration returns a safe 500 without calling Resend",
   }
 });
 
-test("provider failures return a safe failed request", async () => {
+test("provider failures return a safe failed request", commercialRoute, async () => {
   providerResponse = {
     status: 422,
     body: {
@@ -260,7 +266,7 @@ function assertNoPrivateData(text) {
   }
 }
 
-test("the sender, recipient and Reply-To come from configuration and the visitor", async () => {
+test("the sender, recipient and Reply-To come from configuration and the visitor", commercialRoute, async () => {
   const response = await postContact({ ...visitor, email: "  Private.Visitor@Example.org " });
   assert.equal(response.status, 200);
   const sent = providerRequests[0];
@@ -272,7 +278,7 @@ test("the sender, recipient and Reply-To come from configuration and the visitor
   assert.ok(sent.html.includes("Personal enquiry text that must stay out of logs."));
 });
 
-test("production refuses to run without CONTACT_FROM instead of using the test sender", async () => {
+test("production refuses to run without CONTACT_FROM instead of using the test sender", commercialRoute, async () => {
   delete process.env.CONTACT_FROM;
   const { logged, text } = await captureLogs(async () => {
     const response = await postContact(visitor);
@@ -284,7 +290,7 @@ test("production refuses to run without CONTACT_FROM instead of using the test s
   assertNoPrivateData(text);
 });
 
-test("production refuses Resend's test sender and malformed addresses", async () => {
+test("production refuses Resend's test sender and malformed addresses", commercialRoute, async () => {
   const cases = [
     [{ CONTACT_FROM: "Birdbrain IT <onboarding@resend.dev>" }, "CONTACT_FROM:test-sender"],
     [{ CONTACT_FROM: "not an address" }, "CONTACT_FROM:invalid"],
@@ -307,7 +313,7 @@ test("production refuses Resend's test sender and malformed addresses", async ()
   assert.equal(providerRequests.length, 0);
 });
 
-test("provider failures log only Resend's error code and status", async () => {
+test("provider failures log only Resend's error code and status", commercialRoute, async () => {
   process.env.RESEND_API_KEY = secretKey;
   providerResponse = {
     status: 403,
@@ -329,7 +335,7 @@ test("provider failures log only Resend's error code and status", async () => {
   assertNoPrivateData(text);
 });
 
-test("unexpected failures log only the error type", async () => {
+test("unexpected failures log only the error type", commercialRoute, async () => {
   process.env.RESEND_API_KEY = secretKey;
   const savedFetch = globalThis.fetch;
   globalThis.fetch = async () => {
@@ -350,7 +356,7 @@ test("unexpected failures log only the error type", async () => {
   }
 });
 
-test("malformed and empty JSON bodies are refused without logging their content", async () => {
+test("malformed and empty JSON bodies are refused without logging their content", commercialRoute, async () => {
   const { text } = await captureLogs(async () => {
     assert.equal((await postContact(`{"message":"${visitor.message}"`, true)).status, 400);
     assert.equal((await postContact("null", true)).status, 400);
@@ -386,7 +392,7 @@ test("the error state offers a mail link and a local copy without putting the en
   assert.match(form, /if \(!response\.ok\)[\s\S]*?throw[\s\S]*?dispatch\(\{ type: "submit-succeeded", id \}\);[\s\S]*?catch[\s\S]*?dispatch\(\{ type: "submit-failed", id \}\)/);
 });
 
-test("an endless streamed body is cut off at the limit instead of being read to the end", async () => {
+test("an endless streamed body is cut off at the limit instead of being read to the end", commercialRoute, async () => {
   const before = providerRequests.length;
   let pulled = 0;
   let cancelled = false;
@@ -408,7 +414,7 @@ test("an endless streamed body is cut off at the limit instead of being read to 
   assert.equal(providerRequests.length, before);
 });
 
-test("a body over the limit is refused even without a Content-Length header", async () => {
+test("a body over the limit is refused even without a Content-Length header", commercialRoute, async () => {
   const before = providerRequests.length;
   const body = JSON.stringify({ ...validContact, message: "x".repeat(40_000) });
   const stream = new ReadableStream({ start(controller) { controller.enqueue(new TextEncoder().encode(body)); controller.close(); } });
@@ -421,7 +427,7 @@ test("a body over the limit is refused even without a Content-Length header", as
   assert.equal(providerRequests.length, before);
 });
 
-test("addresses that could hold more than one recipient or a display name are refused", async () => {
+test("addresses that could hold more than one recipient or a display name are refused", commercialRoute, async () => {
   const before = providerRequests.length;
   for (const email of ["a,b@example.com", "Name <a@example.com>", "a@example.com;b@example.com", 'a"b@example.com', "a@exa(mple).com", "a b@example.com", "a@b@example.com"]) {
     const response = await postContact({ ...validContact, email });
@@ -430,7 +436,7 @@ test("addresses that could hold more than one recipient or a display name are re
   assert.equal(providerRequests.length, before);
 });
 
-test("control characters and line separators never reach the subject line", async () => {
+test("control characters and line separators never reach the subject line", commercialRoute, async () => {
   const response = await postContact({ ...validContact, name: "Anna\u2028Bcc: x@y.z\u0007 Svensson" });
   assert.equal(response.status, 200);
   const sent = providerRequests.at(-1);

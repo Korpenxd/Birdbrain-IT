@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Accessibility, AppWindow, Box, Boxes, Database, DatabaseZap, Drama, Hash, type LucideIcon } from "lucide-react";
 
 import { Arrow, CtaStrip, useLanguage } from "../components/site-shell";
+import { EVALUATION, EVALUATION_TEXT } from "../lib/release-profile";
 import { brandIcons, type BrandIcon } from "../components/brand-icons";
 import { getPageRavenNetwork } from "../components/raven-networks";
 
@@ -256,7 +257,8 @@ export default function AboutPage() {
           </p>
           <ul className="about-facts">
             <li>{sv ? "Alingsås, Sverige" : "Alingsås, Sweden"}</li>
-            <li className="about-available">{sv ? "Tillgänglig för nya projekt" : "Available for new projects"}</li>
+            {/* Evaluation branch: the availability marker is shown only when commissions are taken. */}
+            {EVALUATION ? <li>{EVALUATION_TEXT.availability[lang]}</li> : <li className="about-available">{sv ? "Tillgänglig för nya projekt" : "Available for new projects"}</li>}
           </ul>
         </div>
         <div className="about-visuals">

@@ -20,6 +20,12 @@ import * as playwright from "playwright-core";
 import { contactLinkContext } from "../../app/lib/contact-link.ts";
 import { WEBSITE_PACKAGES } from "../../app/lib/packages.ts";
 
+// Evaluation branch: with enquiries switched off by the release profile, the commercial submission
+// lifecycle sequences cannot run (no request ever starts). They run unchanged on the commercial
+// profile; here evaluationSequences check the same paths and require zero requests.
+const { CAPABILITIES } = await import("../../app/lib/release-profile.ts");
+const sendsEnquiries = CAPABILITIES.contactSubmissions;
+
 const baseUrl = process.env.BASE_URL ?? "http://localhost:3000";
 const engines = process.argv.slice(2).length ? process.argv.slice(2) : ["chromium"];
 const enc = encodeURIComponent;
@@ -766,7 +772,8 @@ async function earlyNativeSubmission(browser, engine, mode) {
       await fillContact(page, "Message after hydration.");
       await page.click('button[type="submit"]');
       await page.waitForSelector(".form-note-success");
-      check(sent.length === 1 && sent[0].message === "Message after hydration." && sent[0].packageId === "webbpaket", `${tag}: normal submission works after loading`);
+      if (sendsEnquiries) check(sent.length === 1 && sent[0].message === "Message after hydration." && sent[0].packageId === "webbpaket", `${tag}: normal submission works after loading`);
+      else check(sent.length === 0 && (await page.locator(".form-note-success").innerText()).includes("demonstration"), `${tag}: evaluation submission after loading sends nothing and says so`);
     }
   } catch (error) {
     check(false, `${tag}: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
@@ -776,10 +783,86 @@ async function earlyNativeSubmission(browser, engine, mode) {
   }
 }
 
+
+/** Evaluation profile: every submission path must start no request and say it was a demonstration. */
+async function demoSubmitted(page, tag, how = "click") {
+  await fillContact(page, "Ett testmeddelande i utvärderingsläget.");
+  if (how === "enter") {
+    await page.locator('input[name="name"]').press("Enter");
+    await page.locator('input[name="name"]').press("Enter");
+  } else if (how === "double") {
+    await page.click('button[type="submit"]');
+    await page.click('button[type="submit"]', { force: true }).catch(() => {});
+  } else {
+    await page.click('button[type="submit"]');
+  }
+  await page.waitForSelector(".form-note-success", { timeout: 10_000 });
+  const note = await page.locator(".form-note-success").innerText();
+  check(note.includes("demonstration"), `${tag}: confirmation says it was a demonstration`);
+  check((await requests(page)).length === 0 && page.received.length === 0, `${tag}: no request to the contact API`);
+}
+
+const evaluationStarts = { "package link": "?paket=webbpaket", "Planner link": PLANNER, "Audit link": AUDIT, "combined link": COMBINED, "no link": "" };
+
+const evaluationSequences = {};
+for (const [label, query] of Object.entries(evaluationStarts)) {
+  for (const lang of ["sv", "en"]) {
+    evaluationSequences[`evaluation ${label} ${lang}`] = {
+      query, lang,
+      async run(page, tag) {
+        const state = await observe(page);
+        if (label === "package link") check(state.banner.length === 1, `${tag}: package selected from the link`);
+        else check(state.banner.length === 0, `${tag}: no package selected`);
+        if (label === "Planner link" || label === "Audit link" || label === "combined link") check(state.note !== null && state.message.length > 0, `${tag}: handoff note and prefilled message`);
+        if (label === "Audit link") check(state.message.includes("https://example.com/"), `${tag}: Audit site in the message`);
+        if (label === "no link") check(state.note === null && state.message === "", `${tag}: empty form`);
+        // The saved language is applied in its own effect, which may land just after the form is ready.
+        const applied = await page.waitForFunction((expected) => document.documentElement.lang === expected, lang, { timeout: 5_000 }).then(() => true, () => false);
+        check(applied, `${tag}: page language ${lang}`);
+        await demoSubmitted(page, tag);
+      },
+    };
+  }
+}
+evaluationSequences["evaluation Enter key twice"] = { query: "?paket=webbpaket", lang: "sv", run: (page, tag) => demoSubmitted(page, tag, "enter") };
+evaluationSequences["evaluation repeated clicks"] = { query: PLANNER, lang: "sv", run: (page, tag) => demoSubmitted(page, tag, "double") };
+evaluationSequences["evaluation navigation right after submitting"] = {
+  query: "?paket=webbpaket", lang: "sv",
+  async run(page, tag) {
+    await fillContact(page, "Skickat och sedan navigerat.");
+    await page.click('button[type="submit"]');
+    await go(page, PLANNER);
+    await page.waitForTimeout(900);
+    check((await requests(page)).length === 0 && page.received.length === 0, `${tag}: no request to the contact API`);
+    check((await observe(page)).note !== null, `${tag}: the new address is applied`);
+  },
+};
+evaluationSequences["evaluation language change keeps the draft"] = {
+  query: "", lang: "sv",
+  async run(page, tag) {
+    await fillContact(page, "Text som ska överleva ett språkbyte.");
+    await toggleLanguage(page);
+    const state = await observe(page);
+    check(state.htmlLang === "en" && state.message === "Text som ska överleva ett språkbyte.", `${tag}: English, text kept`);
+    await page.click('button[type="submit"]');
+    await page.waitForSelector(".form-note-success", { timeout: 10_000 });
+    check((await requests(page)).length === 0 && page.received.length === 0, `${tag}: no request to the contact API`);
+  },
+};
+
 for (const engine of engines) {
   const executablePath = process.env[`BROWSER_PATH_${engine.toUpperCase()}`];
   const browser = await playwright[engine].launch(executablePath ? { executablePath } : {});
-  for (const [name, sequence] of Object.entries(sequences)) {
+  for (const [name, item] of sendsEnquiries ? [] : Object.entries(evaluationSequences)) {
+    const { context, page } = await start(browser, item.query, { lang: item.lang });
+    try {
+      await item.run(page, `${engine} flow ${name}`);
+    } catch (error) {
+      check(false, `${engine} flow ${name}: ${error instanceof Error ? error.message.split("\n")[0] : error}`);
+    }
+    await context.close();
+  }
+  for (const [name, sequence] of sendsEnquiries ? Object.entries(sequences) : []) {
     const { context, page } = await start(browser, starts[name]);
     try {
       await sequence(page, `${engine} flow ${name}`);

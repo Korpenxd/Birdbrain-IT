@@ -5,7 +5,8 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-import { legalReleaseBlockers } from "../app/lib/company.ts";
+import { assertLegalReleaseReady, legalReleaseBlockers } from "../app/lib/company.ts";
+import { RELEASE_PROFILE, requiresCommercialGate } from "../app/lib/release-profile.ts";
 
 const blockers = legalReleaseBlockers();
 const nextBin = fileURLToPath(new URL("../node_modules/next/dist/bin/next", import.meta.url));
@@ -16,7 +17,18 @@ const build = spawnSync(process.execPath, [nextBin, "build"], {
 const output = `${build.stdout}\n${build.stderr}`;
 const blockedByGate = output.includes("Production release blocked: legal configuration is incomplete");
 
-if (blockers.length) {
+if (!requiresCommercialGate()) {
+  // Evaluation branch: no commercial capability is on, so the build does not run the commercial gate.
+  // The gate itself must still refuse a commercial release while items are open.
+  let gateRefuses = false;
+  try { assertLegalReleaseReady({ LEGAL_RELEASE: "production" }); } catch { gateRefuses = true; }
+  if (build.status === 0 && (gateRefuses || !blockers.length)) {
+    console.log(`Profile "${RELEASE_PROFILE}": no commercial capability, production-marked build succeeds. Commercial gate still refuses a commercial release with ${blockers.length} open item(s).`);
+  } else {
+    console.error(build.status === 0 ? "Commercial gate FAILED to refuse with open items." : `Evaluation build failed:\n${output.slice(-2000)}`);
+    process.exitCode = 1;
+  }
+} else if (blockers.length) {
   if (build.status !== 0 && blockedByGate) {
     console.log(`Gate holds: production build refused with ${blockers.length} open item(s).`);
   } else {

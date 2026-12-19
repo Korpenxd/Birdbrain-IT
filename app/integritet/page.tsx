@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 
 import { CompanyDetails, hasLegalValue, LegalValue } from "../components/legal";
 import { useLanguage } from "../components/site-shell";
-import { BRAND, LEGAL_ENTITY, OPERATIONAL_DEFAULTS, PRIVACY_POLICY_EFFECTIVE } from "../lib/company";
+import { authorisedCompanyAttribution, BRAND, LEGAL_ENTITY, OPERATIONAL_DEFAULTS, PRIVACY_POLICY_EFFECTIVE } from "../lib/company";
+import { EVALUATION, EVALUATION_TEXT } from "../lib/release-profile";
 
 type Lang = "sv" | "en";
 type Section = { id: string; title: Record<Lang, string>; body: (lang: Lang) => ReactNode };
@@ -18,18 +19,31 @@ const months = (n: number, lang: Lang) => {
   return lang === "sv" ? `${word} ${n === 1 ? "månad" : "månader"}` : `${word} ${n === 1 ? "month" : "months"}`;
 };
 
+/** Evaluation branch: names the company only once its attribution is authorised. */
+function EvaluationController({ lang }: { lang: Lang }) {
+  const attribution = authorisedCompanyAttribution();
+  if (!attribution) return <p>{lang === "sv" ? <>{BRAND.name} är ett varumärke.</> : <>{BRAND.name} is a brand.</>}</p>;
+  return (
+    <p>
+      {lang === "sv"
+        ? <>{BRAND.name} är ett varumärke. Personuppgiftsansvarig är {attribution.legalName} (org.nr {attribution.organisationNumber}, säte {attribution.registeredMunicipality}).</>
+        : <>{BRAND.name} is a brand. The data controller is {attribution.legalName} (reg. no. {attribution.organisationNumber}, registered office {attribution.registeredMunicipality}).</>}
+    </p>
+  );
+}
+
 const sections: Section[] = [
   {
     id: "ansvarig",
     title: { sv: "Vem som ansvarar", en: "Who is responsible" },
     body: (lang) => (
       <>
-        <p>
+        {EVALUATION ? <EvaluationController lang={lang} /> : <><p>
           {lang === "sv"
             ? <>{BRAND.name} är ett varumärke. Personuppgiftsansvarig är aktiebolaget som driver det{hasLegalValue(LEGAL_ENTITY.legalName) && <>: <LegalValue field={LEGAL_ENTITY.legalName} lang={lang} /></>}.</>
             : <>{BRAND.name} is a brand. The data controller is the limited company that runs it{hasLegalValue(LEGAL_ENTITY.legalName) && <>: <LegalValue field={LEGAL_ENTITY.legalName} lang={lang} /></>}.</>}
         </p>
-        <CompanyDetails className="legal-details" lang={lang} fields={["organisationNumber", "registeredMunicipality", "businessAddress"]} />
+        <CompanyDetails className="legal-details" lang={lang} fields={["organisationNumber", "registeredMunicipality", "businessAddress"]} /></>}
         <p>{lang === "sv" ? <>Frågor om dina personuppgifter skickar du till {mail}.</> : <>Send questions about your personal data to {mail}.</>}</p>
       </>
     ),
@@ -211,6 +225,7 @@ export default function PrivacyPage() {
               ? "Så hanterar jag personuppgifter när du kontaktar mig, när vi arbetar tillsammans och när jag kontaktar företag."
               : "How I handle personal data when you contact me, when we work together and when I contact businesses."}
           </p>
+          {EVALUATION && <p className="evaluation-context">{EVALUATION_TEXT.privacy[lang]}</p>}
           {hasLegalValue(PRIVACY_POLICY_EFFECTIVE) && (
             <p className="legal-effective">{PRIVACY_POLICY_EFFECTIVE.label[lang]}: <LegalValue field={PRIVACY_POLICY_EFFECTIVE} lang={lang} /></p>
           )}

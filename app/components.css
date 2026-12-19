@@ -2548,3 +2548,18 @@ html[data-theme="light"] .legal-placeholder {
     gap: 0;
   }
 }
+
+/* Evaluation branch (app/lib/release-profile.ts): short contextual notes, in the site's own muted text style. */
+.evaluation-context {
+  max-width: 62ch;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.tool-directory-unavailable {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}

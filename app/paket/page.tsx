@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Arrow, useLanguage } from "../components/site-shell";
 import { CaseStudies, ValueCalculator } from "../components/value";
 import { WEBSITE_PACKAGES } from "../lib/packages";
+import { CAPABILITIES, EVALUATION_TEXT } from "../lib/release-profile";
 
 // Each line leads with what the customer gets, then why it matters.
 const packageFeatures: Array<{ sv: Array<[string, string]>; en: Array<[string, string]> }> = [
@@ -123,6 +124,7 @@ export default function PackagePage() {
             ? "Två paket för småföretag som vill bli hittade, se professionella ut och få fler förfrågningar. Du vet från början vad som ingår, vad det kostar och hur projektet går till. Priserna gäller företag och anges exkl. moms."
             : "Two packages for small businesses that want to be found, look professional and receive more enquiries. You know from the start what is included, what it costs and how the project works. Prices are for businesses and exclude VAT."}
         </p>
+        {!CAPABILITIES.offersAvailable && <p className="evaluation-context">{EVALUATION_TEXT.packages[sv ? "sv" : "en"]}</p>}
       </section>
 
       <table className="package-glance">

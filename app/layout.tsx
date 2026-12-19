@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { SiteShell } from "./components/site-shell";
 import { organizationStructuredData } from "./lib/company";
+import { CAPABILITIES } from "./lib/release-profile";
 import { DEFAULT_DESCRIPTION, DEFAULT_SOCIAL_IMAGE, JsonLd, SITE_NAME, SITE_ORIGIN } from "./lib/seo";
 import "./globals.css";
 import "./components.css";
@@ -55,6 +56,8 @@ export const metadata: Metadata = {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
   },
+  // Evaluation branch: the portfolio version is not indexed, so demonstration prices are never shown as offers in search results.
+  ...(CAPABILITIES.indexing ? {} : { robots: { index: false, follow: true } }),
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

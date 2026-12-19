@@ -10,6 +10,7 @@ import {
   singleLineName,
 } from "../../lib/contact-email";
 import { getWebsitePackage } from "../../lib/packages";
+import { CAPABILITIES } from "../../lib/release-profile";
 
 interface ContactPayload {
   name?: unknown;
@@ -74,6 +75,11 @@ async function readLimitedText(request: Request, limit: number): Promise<string 
 }
 
 export async function POST(request: Request) {
+  // Evaluation branch: enquiries are switched off. The body is never read, sent or logged.
+  if (!CAPABILITIES.contactSubmissions) {
+    void request;
+    return Response.json({ ok: true, demo: true }, { headers: { "Cache-Control": "no-store" } });
+  }
   const configuration = readContactConfig(
     process.env,
     process.env.NODE_ENV === "production",

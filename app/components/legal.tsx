@@ -1,4 +1,8 @@
-import { LEGAL_ENTITY, publishableLegalValue, SHOW_LEGAL_PLACEHOLDERS, type LegalField, type LegalFieldId } from "../lib/company";
+import { LEGAL_ENTITY, publishableLegalValue, SHOW_LEGAL_PLACEHOLDERS as SHOW_PLACEHOLDERS_BY_ENVIRONMENT, type LegalField, type LegalFieldId } from "../lib/company";
+import { CAPABILITIES } from "../lib/release-profile";
+
+// Evaluation branch: marked development placeholders never appear in the evaluation profile.
+const SHOW_LEGAL_PLACEHOLDERS = SHOW_PLACEHOLDERS_BY_ENVIRONMENT && CAPABILITIES.legalPlaceholders;
 
 type Lang = "sv" | "en";
 
