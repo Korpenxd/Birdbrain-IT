@@ -14,8 +14,8 @@ function paths(name) {
   return [...list.matchAll(/href: "([^"]+)"/g)].map((match) => match[1]);
 }
 
-test("the main menu has the six approved pages and the footer keeps the rest", () => {
-  assert.deepEqual(paths("navigation"), ["/", "/arbete", "/paket", "/process", "/om-mig", "/kontakt"]);
+test("the main menu has the five approved pages and the footer keeps the rest", () => {
+  assert.deepEqual(paths("navigation"), ["/", "/paket", "/arbete", "/om-mig", "/kontakt"]);
   assert.deepEqual(paths("footerNavigation"), ["/tjanster", "/insikter", "/verktyg"]);
 });
 

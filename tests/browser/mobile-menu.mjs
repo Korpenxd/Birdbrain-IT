@@ -96,9 +96,9 @@ for (const viewport of viewports) {
         if (current === start) break;
         visited.push(current);
       }
-      // Logo, six links, theme, language, e-mail and the close button.
-      assert.equal(visited.length, 11, visited.join(", "));
-      assert.equal(new Set(visited).size, 11, visited.join(", "));
+      // Logo, five links, theme, language, e-mail and the close button.
+      assert.equal(visited.length, 10, visited.join(", "));
+      assert.equal(new Set(visited).size, 10, visited.join(", "));
     });
   }
 

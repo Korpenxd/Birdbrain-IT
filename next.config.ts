@@ -1,12 +1,10 @@
 import type { NextConfig } from "next";
-import { assertLegalReleaseReady } from "./app/lib/company";
+import { reportLegalReleaseGaps } from "./app/lib/company";
 import { requiresCommercialGate } from "./app/lib/release-profile";
 
-// Release gate: a production build fails while company details or release
-// confirmations are missing. Local and preview builds are not affected.
-// Evaluation branch: the commercial gate runs for every build with a commercial capability,
-// which on the commercial profile is every build. See app/lib/release-profile.ts.
-if (requiresCommercialGate()) assertLegalReleaseReady(process.env);
+// Release check: a production build lists the company details and release
+// confirmations still missing. Owner decision: it warns and does not stop the build.
+if (requiresCommercialGate()) reportLegalReleaseGaps(process.env);
 
 /* The site loads everything from its own address: no analytics, embeds or outside fonts.
    Inline scripts are allowed because the pages are prerendered and carry their data in
@@ -39,6 +37,10 @@ const staticAssetCache = "public, max-age=86400, stale-while-revalidate=604800";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The process now lives on the packages page.
+  async redirects() {
+    return [{ source: "/process", destination: "/paket#process", permanent: true }];
+  },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

@@ -329,6 +329,19 @@ export function assertLegalReleaseReady(env: Record<string, string | undefined>)
   }
 }
 
+/**
+ * Called by the build. Owner decision: the release check warns instead of
+ * refusing, while the owner completes the details in this file. The list is the
+ * same as assertLegalReleaseReady's, which remains for an explicit check.
+ */
+export function reportLegalReleaseGaps(env: Record<string, string | undefined>) {
+  if (!isProductionRelease(env)) return;
+  const blockers = legalReleaseBlockers();
+  if (blockers.length) {
+    console.warn(`Legal configuration is incomplete (release check set to warn only). Update app/lib/company.ts:\n- ${blockers.join("\n- ")}`);
+  }
+}
+
 /** schema.org Organization: the brand, plus registered details only once confirmed. */
 export function organizationStructuredData() {
   const legalName = confirmedLegalValue("legalName");

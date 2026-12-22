@@ -18,7 +18,7 @@ const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const baseUrl = process.env.BASE_URL ?? "http://localhost:3000";
 const engines = process.argv.slice(2).length ? process.argv.slice(2) : ["chromium"];
 
-const pages = ["/", "/tjanster", "/paket", "/arbete", "/arbete/pixelmani", "/om-mig", "/process", "/insikter", "/insikter/darfor-enkel-design-ar-bast", "/verktyg", "/kontakt", "/integritet"];
+const pages = ["/", "/tjanster", "/paket", "/arbete", "/arbete/pixelmani", "/om-mig", "/insikter", "/insikter/darfor-enkel-design-ar-bast", "/verktyg", "/kontakt", "/integritet"];
 const headings = { "/integritet": { sv: "Integritetspolicy", en: "Privacy policy" } };
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
@@ -256,25 +256,35 @@ for (const engine of engines) {
     await context.close();
   }
 
-  // Value calculator: the break-even point is separate from projected payback.
+  // Packages: case studies lead with their figure; the old guide and calculator are gone.
   for (const lang of ["sv", "en"]) {
     const context = await newContext(browser, { lang, theme: "light", width: 390 });
     const page = await context.newPage();
-    await page.goto(`${baseUrl}/paket`, { waitUntil: "networkidle" });
-    const calculator = page.locator("details", { has: page.locator(".value-outputs") });
-    await calculator.locator("summary").click();
-    const cover = () => calculator.locator(".value-cover").allInnerTexts();
-    const tag = `${engine} ${lang} calculator`;
-    const ordinary = await cover();
-    check(ordinary.length === 2 && /\b4\b/.test(ordinary[0]) && /2[,.]5/.test(ordinary[1]), `${tag}: break-even 4 customers, about 2.5 months`);
-    const inputs = calculator.locator('input[type="number"]');
-    await inputs.nth(3).fill("0");
-    const zeroShare = await cover();
-    check(zeroShare.length === 2 && /\b4\b/.test(zeroShare[0]) && /täcks inte|not recovered/.test(zeroShare[1]) && !/månader|months/.test(zeroShare[1]), `${tag}: zero attribution says the cost is not recovered`);
-    await inputs.nth(3).fill("50");
-    await inputs.nth(5).fill("0");
-    const zeroMargin = await cover();
-    check(zeroMargin.length === 1 && /oavsett antal kunder|any number of customers/.test(zeroMargin[0]), `${tag}: zero margin has no break-even point`);
+    await page.goto(`${baseUrl}/paket#varde`, { waitUntil: "networkidle" });
+    const tag = `${engine} ${lang} packages`;
+    check(await page.locator("#varde .case-evidence-figure").count() === 3, `${tag}: three case studies, each with a figure`);
+    check(await page.locator(".value-calculator, .package-table").count() === 0, `${tag}: no calculator or second comparison`);
+    check(await page.locator("#process .step-list li").count() === 4, `${tag}: the four process steps are on the page`);
+    check(await page.locator('.package-card-custom a[href="/kontakt"]').count() === 1, `${tag}: the custom package asks for a quote`);
+    await context.close();
+  }
+
+  // About: the tools drift in two rows; reduced motion shows one still list without duplicates.
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    const context = await newContext(browser, { lang: "sv", theme: "dark", width: 390, reducedMotion });
+    const page = await context.newPage();
+    await page.goto(`${baseUrl}/om-mig`, { waitUntil: "networkidle" });
+    const tag = `${engine} tools carousel (${reducedMotion})`;
+    const state = await page.evaluate(() => ({
+      moving: document.getAnimations().filter((animation) => animation.animationName === "tool-marquee" && animation.playState === "running").length,
+      visible: [...document.querySelectorAll(".tool-marquee .tool-list")].filter((list) => getComputedStyle(list).display !== "none").length,
+      hiddenCopies: document.querySelectorAll('.tool-marquee .tool-list[aria-hidden="true"]').length,
+      overflow: document.documentElement.scrollWidth > window.innerWidth,
+    }));
+    check(state.hiddenCopies === 2, `${tag}: the repeated copies are hidden from assistive technology`);
+    check(!state.overflow, `${tag}: no horizontal overflow`);
+    if (reducedMotion === "reduce") check(state.moving === 0 && state.visible === 2, `${tag}: still, one copy per row`);
+    else check(state.moving === 2, `${tag}: both rows move`);
     await context.close();
   }
 

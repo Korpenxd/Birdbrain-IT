@@ -34,7 +34,7 @@ async function render(pathname) {
 test("all public routes render successfully", async () => {
   const publicRoutes = [
     "/", "/tjanster", "/paket", "/arbete", "/arbete/btc-backtest-hub",
-    "/arbete/pixelmagi", "/arbete/pixelmani", "/om-mig", "/process",
+    "/arbete/pixelmagi", "/arbete/pixelmani", "/om-mig",
     "/insikter", "/insikter/5-saker-innan-ett-nytt-projekt",
     "/insikter/darfor-enkel-design-ar-bast", "/insikter/driva-eget-som-utvecklare",
     "/verktyg", "/kontakt", "/kontakt?paket=webbpaket",
@@ -112,10 +112,19 @@ test("package route exposes its offer, links and SEO metadata", async () => {
   assert.match(html, /1 i Webbpaket, 2 i Plus/);
   assert.match(html, /Fel som jag rättar räknas inte som revision/);
   assert.match(html, /Paketpriset betalas en gång/);
-  assert.match(html, /Offereras individuellt utifrån vad som kan återanvändas/);
+  assert.match(html, /50 % vid start/);
+  assert.match(html, /50 % före lansering/);
+  assert.doesNotMatch(html, /Priset är fast, designen är din egen/);
+  assert.match(html, /id="process"/);
+  assert.match(html, /Skräddarsytt/);
+  assert.match(html, /Begär offert/);
+  assert.doesNotMatch(html, /Det här ingår inte/);
+  assert.match(html, /offereras individuellt utifrån vad som kan återanvändas/);
   assert.match(html, /id="varde"/);
-  assert.match(html, /<details class="value-calculator">/);
-  assert.match(html, /Alla siffror är antaganden, inte en prognos/);
+  // The page keeps one comparison (the glance table and cards): no second guide, calculator or step list.
+  assert.doesNotMatch(html, /Vilket paket passar|value-calculator|Från val till lansering|class="package-table/);
+  assert.match(html, /Vad en bättre webbplats har gett andra/);
+  assert.match(html, /90 bokningar/);
   assert.match(html, /Birdbrain IT har inte tagit fram dem/);
   assert.match(html, /href="https:\/\/web\.dev\/case-studies\/vodafone"/);
   assert.match(html, /href="https:\/\/web\.dev\/case-studies\/rakuten"/);
@@ -217,22 +226,27 @@ test("the about story keeps its text and marks emphasis semantically", async () 
   assert.match(html, /class="about-story-note"/);
 });
 
-test("home page leads with outcomes and labels the journey as a made-up example", async () => {
+test("home page leads with outcomes and a short introduction", async () => {
   const html = await render("/");
-  assert.match(html, /En webbplats som gör det lättare för kunder att välja dig/);
-  assert.match(html, /Påhittat exempel/);
-  assert.match(html, /inte ett löfte om resultat/);
-  assert.match(html, /24\s000 kr/);
-  assert.match(html, /9\s600 kr/);
-  assert.match(html, /href="\/paket#varde"/);
+  assert.match(html, /Lätt att hitta\./);
+  assert.match(html, /Lätt att välja\./);
+  assert.match(html, /Webbplatser och webbappar för småföretag, byggda i Alingsås\./);
+  assert.doesNotMatch(html, /Påhittat exempel|Från besökare till kund|Ansvaret för resultatet är mitt/);
   assert.match(html, /11 900 kr/);
   assert.doesNotMatch(html, /16 900|2–4 veckor|Upp till 5 sidor/);
 });
 
-test("services and process pages talk about outcomes and conditional timing", async () => {
+test("the old process address points to the process on the packages page", async () => {
+  const response = await fetchPath("/process");
+  assert.ok([301, 307, 308].includes(response.status), `status ${response.status}`);
+  assert.match(response.headers.get("location") ?? "", /\/paket#process$/);
+  assert.doesNotMatch(await (await fetchPath("/sitemap.xml")).text(), /\/process</);
+});
+
+test("services and process content talk about outcomes and conditional timing", async () => {
   const services = await render("/tjanster");
   assert.match(services, /Målet är att fler hittar dig, litar på dig och hör av sig/);
-  const process = await render("/process");
+  const process = await render("/paket");
   assert.match(process, /Hur lång tid det tar beror på omfattningen, materialet och din återkoppling/);
   assert.match(process, /Vi pratar om dina kunder/);
 });

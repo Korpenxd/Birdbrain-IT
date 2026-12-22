@@ -118,7 +118,7 @@ export const insightArticles: InsightArticle[] = [
           },
         ],
         links: [
-          { href: "/process", label: { sv: "Läs om hur ett webbprojekt går till", en: "See how a web project works" } },
+          { href: "/paket#process", label: { sv: "Läs om hur ett webbprojekt går till", en: "See how a web project works" } },
         ],
       },
     ],
@@ -258,7 +258,7 @@ export const insightArticles: InsightArticle[] = [
           },
         ],
         links: [
-          { href: "/process", label: { sv: "Läs om min arbetsprocess", en: "Explore my working process" } },
+          { href: "/paket#process", label: { sv: "Läs om min arbetsprocess", en: "Explore my working process" } },
         ],
       },
       {

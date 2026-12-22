@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { Accessibility, AppWindow, Box, Boxes, Database, DatabaseZap, Drama, Hash, type LucideIcon } from "lucide-react";
+import { AppWindow, Axe, Box, Boxes, Cloud, Database, DatabaseZap, Drama, Hash, type LucideIcon } from "lucide-react";
 
 import { Arrow, CtaStrip, useLanguage } from "../components/site-shell";
 import { EVALUATION, EVALUATION_TEXT } from "../lib/release-profile";
@@ -65,13 +65,29 @@ const toolGroups: Array<{ label: { sv: string; en: string }; tools: Tool[] }> = 
     tools: [
       { name: "Figma", icon: brandIcons.figma, color: "#f24e1e" },
       { name: "Playwright", icon: Drama, color: "#3fb950" },
-      { name: "axe-core", icon: Accessibility, color: "#7c9cf5" },
+      { name: "axe-core", icon: Axe, color: "#7c9cf5" },
       { name: "Vite", icon: brandIcons.vite, color: "#9135ff" },
       { name: "Git / GitHub", icon: brandIcons.github, color: mono },
       { name: "Vercel", icon: brandIcons.vercel, color: mono },
+      { name: "Cloudflare", icon: Cloud, color: "#f38020" },
     ],
   },
 ];
+
+const allTools = toolGroups.flatMap((group) => group.tools);
+/** Two rows that drift in opposite directions; reduced motion shows one still, wrapped list. */
+const toolRows = [allTools.slice(0, Math.ceil(allTools.length / 2)), allTools.slice(Math.ceil(allTools.length / 2))];
+
+function ToolItems({ tools }: { tools: Tool[] }) {
+  return tools.map((tool) => (
+    <li key={tool.name}>
+      <span className="tool-logo" style={{ color: tool.color }} aria-hidden="true">
+        <ToolIcon icon={tool.icon} />
+      </span>
+      {tool.name}
+    </li>
+  ));
+}
 
 function ToolIcon({ icon: Icon }: { icon: Tool["icon"] }) {
   if ("path" in Icon) {
@@ -303,13 +319,13 @@ export default function AboutPage() {
           <p className="about-story-note">
             {sv ? (
               <>
-                Jag använder AI som ett av mina verktyg när jag utvecklar.{" "}
-                <strong>Det är fortfarande jag som ansvarar för det jag levererar.</strong>
+                AI är en självklar del av min verktygslåda. Den ger mig mer tid till det som avgör resultatet:{" "}
+                <strong>genomtänkt design, tydligt innehåll och noggranna tester.</strong>
               </>
             ) : (
               <>
-                AI is one of the tools I use when I develop.{" "}
-                <strong>I’m still the one responsible for what I deliver.</strong>
+                AI is a natural part of my toolkit. It gives me more time for what decides the result:{" "}
+                <strong>considered design, clear content and thorough testing.</strong>
               </>
             )}
           </p>
@@ -329,25 +345,16 @@ export default function AboutPage() {
 
       <section className="toolbox" aria-labelledby="toolbox-title">
         <h2 id="toolbox-title">{sv ? "Teknik jag jobbar med" : "Tools I work with"}</h2>
-        <dl className="tool-groups">
-          {toolGroups.map((group) => (
-            <div key={group.label.en}>
-              <dt>{sv ? group.label.sv : group.label.en}</dt>
-              <dd>
-                <ul className="tool-list">
-                  {group.tools.map((tool) => (
-                    <li key={tool.name}>
-                      <span className="tool-logo" style={{ color: tool.color }} aria-hidden="true">
-                        <ToolIcon icon={tool.icon} />
-                      </span>
-                      {tool.name}
-                    </li>
-                  ))}
-                </ul>
-              </dd>
+        <div className="tool-marquee">
+          {toolRows.map((row, index) => (
+            <div className={`tool-marquee-row${index ? " tool-marquee-reverse" : ""}`} key={index}>
+              <div className="tool-marquee-track">
+                <ul className="tool-list"><ToolItems tools={row} /></ul>
+                <ul className="tool-list" aria-hidden="true"><ToolItems tools={row} /></ul>
+              </div>
             </div>
           ))}
-        </dl>
+        </div>
       </section>
       <CtaStrip
         title={{ sv: "Låter det intressant?", en: "Sound interesting?" }}

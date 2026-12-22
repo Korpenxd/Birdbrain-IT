@@ -2,13 +2,11 @@ import vinext from "vinext";
 import { defineConfig } from "vite";
 import hostingConfig from "./.openai/hosting.json";
 import { sites } from "./build/sites-vite-plugin";
-import { assertLegalReleaseReady } from "./app/lib/company";
+import { reportLegalReleaseGaps } from "./app/lib/company";
 import { requiresCommercialGate } from "./app/lib/release-profile";
 
-// Same release gate as next.config.ts.
-// Evaluation branch: the commercial gate runs for every build with a commercial capability,
-// which on the commercial profile is every build. See app/lib/release-profile.ts.
-if (requiresCommercialGate()) assertLegalReleaseReady(process.env);
+// Same release check as next.config.ts: warns, does not stop the build.
+if (requiresCommercialGate()) reportLegalReleaseGaps(process.env);
 
 const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   "00000000-0000-4000-8000-000000000000";
@@ -60,9 +58,11 @@ export default defineConfig(async () => {
     server: {
       host: "0.0.0.0",
       allowedHosts: ["terminal.local"],
-      ...(isCodexSeatbeltSandbox
-        ? { watch: { useFsEvents: false, usePolling: true } }
-        : {}),
+      // Production builds write to .next and dist; the dev server must not reload on them.
+      watch: {
+        ignored: ["**/.next/**", "**/dist/**"],
+        ...(isCodexSeatbeltSandbox ? { useFsEvents: false, usePolling: true } : {}),
+      },
     },
     plugins: [
       vinext(),

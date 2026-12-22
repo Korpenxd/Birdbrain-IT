@@ -4,7 +4,6 @@
 import Link from "next/link";
 
 import { Arrow, CtaStrip, ProjectCard, Raven, useLanguage } from "./components/site-shell";
-import { ValueJourney } from "./components/value";
 import { WEBSITE_PACKAGES } from "./lib/packages";
 import { CAPABILITIES, EVALUATION_TEXT } from "./lib/release-profile";
 import { projects } from "./lib/projects";
@@ -42,18 +41,14 @@ export default function Home() {
     <main>
       <section className="hero hero-raven-return page-shell">
         <div className="hero-copy">
-          <h1>{sv ? "En webbplats som gör det lättare för kunder att välja dig" : "A website that makes it easier for customers to choose you"}</h1>
-          {/* One paragraph on desktop. On phones the introduction moves below the buttons. */}
+          <h1>
+            {/* One sentence per line. */}
+            <span className="hero-title-line">{sv ? "Lätt att hitta." : "Easy to find."}</span>{" "}
+            <span className="hero-title-line">{sv ? "Lätt att välja." : "Easy to choose."}</span>
+          </h1>
           <p className="hero-lead">
             <span className="hero-offer">
-              {sv
-                ? "Jag bygger webbplatser för småföretag som vill bli hittade och få fler förfrågningar. Även webbappar och e-handel."
-                : "I build websites for small businesses that want to be found and receive more enquiries. Web apps and online stores too."}
-            </span>{" "}
-            <span className="hero-intro">
-              {sv
-                ? "Jag heter Adam Ström och driver Birdbrain IT i Alingsås. Du pratar direkt med mig, från första samtalet till färdig lansering."
-                : "I’m Adam Ström, and I run Birdbrain IT in Alingsås, Sweden. You talk directly to me, from the first conversation to launch."}
+              {sv ? "Webbplatser och webbappar för småföretag, byggda i Alingsås." : "Websites and web apps for small businesses, built in Alingsås."}
             </span>
           </p>
           <div className="button-row">
@@ -86,11 +81,6 @@ export default function Home() {
             />
           ))}
         </div>
-      </section>
-
-      <section className="page-shell home-section home-value" aria-labelledby="home-value-title">
-        <h2 id="home-value-title">{sv ? "Från besökare till kund" : "From visitor to customer"}</h2>
-        <ValueJourney />
       </section>
 
       <section className="page-shell home-section home-offer">
@@ -158,14 +148,14 @@ export default function Home() {
           </p>
           <p>
             {sv
-              ? "Jag tar hjälp av AI när jag utvecklar. Ansvaret för resultatet är mitt."
-              : "I use AI tools when I develop. Responsibility for the result is mine."}
+              ? "Jag arbetar med moderna AI-verktyg genom hela projektet. Det frigör tid till det som gör skillnad för dig: design, innehåll och kvalitet."
+              : "I work with modern AI tools throughout the project. That frees up time for what makes the difference for you: design, content and quality."}
           </p>
           <div className="link-row">
             <Link className="text-link" href="/om-mig">
               {sv ? "Mer om mig" : "More about me"} <Arrow />
             </Link>
-            <Link className="text-link" href="/process">
+            <Link className="text-link" href="/paket#process">
               {sv ? "Hur jag jobbar" : "How I work"} <Arrow />
             </Link>
           </div>

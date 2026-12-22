@@ -1,6 +1,8 @@
-// CI check that the legal release gate behaves as configured:
-// - while legal details are incomplete, a production build must FAIL with the gate's message;
-// - once they are complete, a production build must succeed.
+// CI check that the legal release check behaves as configured.
+// Owner decision: the build warns about open legal items instead of refusing.
+// - A production-marked build must SUCCEED.
+// - While items are open, it must print the warning listing them.
+// - assertLegalReleaseReady (the explicit check) must still refuse while items are open.
 // It never edits app/lib/company.ts and never deploys anything.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -15,29 +17,21 @@ const build = spawnSync(process.execPath, [nextBin, "build"], {
   encoding: "utf8",
 });
 const output = `${build.stdout}\n${build.stderr}`;
-const blockedByGate = output.includes("Production release blocked: legal configuration is incomplete");
+const warned = output.includes("Legal configuration is incomplete");
+let explicitCheckRefuses = false;
+try { assertLegalReleaseReady({ LEGAL_RELEASE: "production" }); } catch { explicitCheckRefuses = true; }
 
-if (!requiresCommercialGate()) {
-  // Evaluation branch: no commercial capability is on, so the build does not run the commercial gate.
-  // The gate itself must still refuse a commercial release while items are open.
-  let gateRefuses = false;
-  try { assertLegalReleaseReady({ LEGAL_RELEASE: "production" }); } catch { gateRefuses = true; }
-  if (build.status === 0 && (gateRefuses || !blockers.length)) {
-    console.log(`Profile "${RELEASE_PROFILE}": no commercial capability, production-marked build succeeds. Commercial gate still refuses a commercial release with ${blockers.length} open item(s).`);
-  } else {
-    console.error(build.status === 0 ? "Commercial gate FAILED to refuse with open items." : `Evaluation build failed:\n${output.slice(-2000)}`);
-    process.exitCode = 1;
-  }
-} else if (blockers.length) {
-  if (build.status !== 0 && blockedByGate) {
-    console.log(`Gate holds: production build refused with ${blockers.length} open item(s).`);
-  } else {
-    console.error(build.status === 0 ? "Gate FAILED: a production build succeeded with incomplete legal details." : `Production build failed for another reason:\n${output.slice(-2000)}`);
-    process.exitCode = 1;
-  }
-} else if (build.status === 0) {
-  console.log("Legal details complete: production build succeeds.");
-} else {
-  console.error(`Legal details are complete, but the production build failed:\n${output.slice(-2000)}`);
+if (build.status !== 0) {
+  console.error(`Production build failed:\n${output.slice(-2000)}`);
   process.exitCode = 1;
+} else if (!blockers.length) {
+  console.log("Legal details complete: production build succeeds.");
+} else if (requiresCommercialGate() && !warned) {
+  console.error(`Profile "${RELEASE_PROFILE}": build succeeded but did not list the ${blockers.length} open legal item(s).`);
+  process.exitCode = 1;
+} else if (!explicitCheckRefuses) {
+  console.error("The explicit legal check FAILED to refuse with open items.");
+  process.exitCode = 1;
+} else {
+  console.log(`Profile "${RELEASE_PROFILE}": production build succeeds and ${requiresCommercialGate() ? "warns about" : "skips"} ${blockers.length} open legal item(s) (warn-only by owner decision).`);
 }

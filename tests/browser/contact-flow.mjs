@@ -490,9 +490,9 @@ Object.assign(sequences, {
     const { payload } = await submit(page);
     check(payload?.message === state.message, `${tag}: submits without A`);
   },
-  async "Contact → Packages and Process → back keeps the draft"(page, tag) {
+  async "Contact → Packages and Work → back keeps the draft"(page, tag) {
     await fillContact(page, "Text jag inte vill förlora.");
-    for (const href of ["/paket", "/process"]) {
+    for (const href of ["/paket", "/arbete"]) {
       await page.locator(`header a[href="${href}"]`).first().click();
       await page.waitForURL(`**${href}`);
       await page.goBack();
@@ -515,8 +515,8 @@ Object.assign(sequences, {
   async "kept import draft is reconciled on return"(page, tag) {
     await page.fill('textarea[name="message"]', `${await page.inputValue('textarea[name="message"]')}\nTillägg.`);
     const edited = (await observe(page)).message;
-    await page.locator('header a[href="/process"]').first().click();
-    await page.waitForURL("**/process");
+    await page.locator('header a[href="/arbete"]').first().click();
+    await page.waitForURL("**/arbete");
     await page.goBack();
     await ready(page);
     const state = await observe(page);
@@ -695,7 +695,7 @@ const starts = {
   "submit boundary: Enter pressed right after navigation": "?paket=webbpaket",
   "import A → edit → import B → back to A": PLANNER,
   "import A → delete → import B → back to A": PLANNER,
-  "Contact → Packages and Process → back keeps the draft": "?paket=webbpaket",
+  "Contact → Packages and Work → back keeps the draft": "?paket=webbpaket",
   "kept import draft is reconciled on return": PLANNER,
   "submit → more typing → success": "",
   "submit → more typing → failure": "",

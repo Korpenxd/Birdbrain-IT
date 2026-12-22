@@ -55,9 +55,8 @@ const LanguageContext = createContext<LanguageContextValue | null>(null);
 
 const navigation = [
   { href: "/", sv: "Hem", en: "Home" },
-  { href: "/arbete", sv: "Arbete", en: "Work" },
   { href: "/paket", sv: "Paket", en: "Packages" },
-  { href: "/process", sv: "Process", en: "Process" },
+  { href: "/arbete", sv: "Arbete", en: "Work" },
   { href: "/om-mig", sv: "Om mig", en: "About me" },
   { href: "/kontakt", sv: "Kontakt", en: "Contact" },
 ];
@@ -79,8 +78,6 @@ export function useLanguage() {
 export function SiteShell({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<Language>("sv");
   const [theme, setTheme] = useState<Theme>("dark");
-  const pathname = usePathname();
-  const isProcessRoute = pathname === "/process" || pathname.startsWith("/process/");
   const siteCanvasRef = useAnimationPauseClass<HTMLDivElement>({ observeViewport: false });
 
   useEffect(() => {
@@ -138,7 +135,7 @@ export function SiteShell({ children }: { children: ReactNode }) {
   return (
     <LanguageContext.Provider value={value}>
       <div
-        className={`site-canvas${isProcessRoute ? " is-process-route" : ""}`}
+        className="site-canvas"
         ref={siteCanvasRef}
       >
         <RavenPageEnvironment variant="process" />
@@ -271,7 +268,8 @@ function SiteHeader({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme
         >
           <div className="mobile-nav-backdrop" aria-hidden="true" />
           <div className="mobile-nav-path" aria-hidden="true">
-            <svg viewBox="0 0 48 360" preserveAspectRatio="none" focusable="false">
+            {/* One corner per menu item: keep the points and the row count in globals.css in step with the menu. */}
+            <svg viewBox="0 0 48 300" preserveAspectRatio="none" focusable="false">
               <defs>
                 <linearGradient id="mobile-nav-gradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor="#20d8ff" />
@@ -281,7 +279,7 @@ function SiteHeader({ theme, setTheme }: { theme: Theme; setTheme: (theme: Theme
               </defs>
               <polyline
                 pathLength={1}
-                points="31,30 13,90 32,150 14,210 31,270 13,330"
+                points="31,30 13,90 32,150 14,210 31,270"
               />
             </svg>
           </div>

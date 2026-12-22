@@ -37,10 +37,10 @@ test("an incomplete legal configuration blocks a production release but not prev
   assert.doesNotThrow(() => assertLegalReleaseReady({}));
 });
 
-test("both build configurations run the release gate", async () => {
+test("both build configurations report open legal items (owner decision: warn, not refuse)", async () => {
   for (const file of ["next.config.ts", "vite.config.ts"]) {
     const source = await readFile(new URL(`../${file}`, import.meta.url), "utf8");
-    assert.match(source, /assertLegalReleaseReady\(process\.env\)/, file);
+    assert.match(source, /reportLegalReleaseGaps\(process\.env\)/, file);
   }
 });
 

@@ -1,21 +1,19 @@
 /**
  * Release profile of this branch.
  *
- * EVALUATION BRANCH (`evaluation/portfolio`): a non-commercial portfolio
- * demonstration for real-device evaluation by the owner, friends and family.
- * The commercial release candidate is `refinement/design-polish`; never merge
- * this branch into it or into `main` as a commercial release.
+ * The site runs on the "commercial" profile: enquiries are sent, the Planner
+ * and Audit are linked and the pages may be indexed. "evaluation" switches all
+ * of that off for a non-commercial portfolio version.
  *
  * The profile is a constant in code, not an environment variable, so no
  * deployment setting can switch it. Every commercial capability is derived from
- * it in one place (CAPABILITIES), and the build configs run the commercial
- * legal release gate whenever any commercial capability is on. Commercial
- * functionality therefore cannot be active without the commercial gate.
+ * it in one place (CAPABILITIES). The build reports open legal items for a
+ * commercial build (see reportLegalReleaseGaps in company.ts).
  */
 
 export type ReleaseProfile = "commercial" | "evaluation";
 
-export const RELEASE_PROFILE: ReleaseProfile = "evaluation";
+export const RELEASE_PROFILE = "commercial" as ReleaseProfile;
 
 export const EVALUATION = RELEASE_PROFILE === "evaluation";
 
@@ -32,7 +30,8 @@ export type Capabilities = {
   legalPlaceholders: boolean;
 };
 
-const COMMERCIAL: Capabilities = { contactSubmissions: true, liveTools: true, offersAvailable: true, indexing: true, legalPlaceholders: true };
+// Owner decision: the live site shows confirmed company details only, never marked development placeholders.
+const COMMERCIAL: Capabilities = { contactSubmissions: true, liveTools: true, offersAvailable: true, indexing: true, legalPlaceholders: false };
 const EVALUATION_ONLY: Capabilities = { contactSubmissions: false, liveTools: false, offersAvailable: false, indexing: false, legalPlaceholders: false };
 
 export function capabilitiesFor(profile: ReleaseProfile): Readonly<Capabilities> {

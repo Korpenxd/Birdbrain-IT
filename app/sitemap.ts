@@ -10,7 +10,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/arbete/pixelmani",
     "/arbete/pixelmagi",
     "/om-mig",
-    "/process",
     "/insikter",
     "/insikter/5-saker-innan-ett-nytt-projekt",
     "/insikter/darfor-enkel-design-ar-bast",
