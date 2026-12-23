@@ -20,7 +20,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
@@ -82,6 +82,8 @@ jobs:
         run: npx playwright-core install-deps chromium firefox webkit
 
       - name: Browser regression and accessibility checks
+        # Naming bash turns on pipefail. Without it, tee hides a failing suite.
+        shell: bash
         run: |
           npx next start -p 3000 > next-start.log 2>&1 &
           for attempt in $(seq 1 30); do curl -sf -o /dev/null http://localhost:3000/ && break; sleep 2; done
