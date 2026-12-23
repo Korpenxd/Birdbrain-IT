@@ -53,7 +53,7 @@ const sections: Section[] = [
     title: { sv: "När du kontaktar mig", en: "When you contact me" },
     body: (lang) => lang === "sv" ? (
       <>
-        <p>När du använder kontaktformuläret eller mejlar mig behandlar jag ditt namn, din e-postadress, ditt meddelande och det du väljer att skicka med, till exempel ett valt paket eller en länk från Webbplatsplaneraren.</p>
+        <p>När du använder kontaktformuläret eller mejlar mig behandlar jag ditt namn, din e-postadress, ditt meddelande och det du väljer att skicka med, till exempel ett valt paket eller en länk från Webbplatsplaneraren. Om du svarar på frågorna i kontaktformuläret får jag också dina svar, till exempel vad du behöver hjälp med, ditt mål, när du vill komma igång, adressen till din hemsida och din budget. Du kan hoppa över frågorna. Svaren skickas till mig först när du skickar formuläret.</p>
         <ul>
           <li><strong>Varför:</strong> för att svara dig, förstå vad du behöver och ta fram en offert.</li>
           <li><strong>Rättslig grund:</strong> jag arbetar med företag. Om du kontaktar mig för ett företags räkning är grunden mitt berättigade intresse av att besvara förfrågningar (artikel 6.1 f i dataskyddsförordningen). Om du har enskild firma och frågar om ett uppdrag är det åtgärder innan ett avtal på din begäran (artikel 6.1 b).</li>
@@ -63,7 +63,7 @@ const sections: Section[] = [
       </>
     ) : (
       <>
-        <p>When you use the contact form or email me, I process your name, your email address, your message and anything you choose to include, such as a selected package or a link from the Website Planner.</p>
+        <p>When you use the contact form or email me, I process your name, your email address, your message and anything you choose to include, such as a selected package or a link from the Website Planner. If you answer the questions in the contact form, I also receive your answers, such as what you need help with, your goal, when you would like to start, your website address and your budget. You can skip the questions. Your answers are sent to me only when you submit the form.</p>
         <ul>
           <li><strong>Why:</strong> to reply, understand what you need and prepare a quote.</li>
           <li><strong>Legal basis:</strong> I work with businesses. If you contact me on behalf of a business, the basis is my legitimate interest in answering enquiries (Article 6(1)(f) GDPR). If you are a sole trader asking about a project, it is steps taken at your request before entering into a contract (Article 6(1)(b)).</li>
