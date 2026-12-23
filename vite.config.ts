@@ -1,5 +1,5 @@
 import vinext from "vinext";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import hostingConfig from "./.openai/hosting.json";
 import { sites } from "./build/sites-vite-plugin";
 import { reportLegalReleaseGaps } from "./app/lib/company";
@@ -12,6 +12,25 @@ const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
   "00000000-0000-4000-8000-000000000000";
 
 const { d1, r2 } = hostingConfig;
+
+/**
+ * Safe preview (npm run dev:preview): the dev server itself answers the contact
+ * API and discards the body unread, so no enquiry can reach the mail provider.
+ * Only in the dev server, never part of a build.
+ */
+const contactPreview: Plugin = {
+  name: "birdbrain-contact-preview",
+  apply: "serve",
+  configureServer(server) {
+    server.middlewares.use("/api/contact", (request, response) => {
+      request.resume();
+      response.setHeader("Content-Type", "application/json");
+      response.setHeader("Cache-Control", "no-store");
+      response.end(JSON.stringify({ success: true, preview: true }));
+      if (request.method === "POST") server.config.logger.info("[preview] enquiry discarded, no email sent");
+    });
+  },
+};
 
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
@@ -65,6 +84,7 @@ export default defineConfig(async () => {
       },
     },
     plugins: [
+      ...(process.env.CONTACT_PREVIEW === "1" ? [contactPreview] : []),
       vinext(),
       sites(),
       cloudflare({

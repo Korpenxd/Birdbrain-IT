@@ -23,7 +23,9 @@ import {
   useState,
 } from "react";
 import { getPageRavenNetwork } from "./raven-networks";
-import { contactReducer, handoffNotice, initialContactState, type ContactAction, type ContactState, type HandoffNotice } from "../lib/contact-state";
+import { GuideBack, GuideQuestionStep, GuideSummary, GuideTop, useStepFocus } from "./contact-guide";
+import { answerRows, enquiryMessage, messageOverflow, messagePrompt, previousStep } from "../lib/contact-guide";
+import { contactReducer, guideContext, handoffNotice, initialContactState, type ContactAction, type ContactState, type HandoffNotice } from "../lib/contact-state";
 import { authorisedCompanyAttribution, BRAND, LEGAL_ENTITY } from "../lib/company";
 import { CAPABILITIES, EVALUATION, EVALUATION_TEXT } from "../lib/release-profile";
 import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
@@ -945,7 +947,7 @@ function useContactDraft() {
 
 // Builds the text a visitor can paste into their own email when sending fails.
 // It stays in the page and the clipboard: it is never put in a URL or logged.
-function composeEnquiryCopy(form: HTMLFormElement, sv: boolean, packageName?: string) {
+function composeEnquiryCopy(form: HTMLFormElement, sv: boolean, message: string, packageName?: string) {
   const data = new FormData(form);
   const value = (key: string) => String(data.get(key) ?? "").trim();
   return [
@@ -953,7 +955,7 @@ function composeEnquiryCopy(form: HTMLFormElement, sv: boolean, packageName?: st
     `${sv ? "E-post" : "Email"}: ${value("email")}`,
     ...(packageName ? [`${sv ? "Gäller" : "Regarding"}: ${packageName}`] : []),
     "",
-    value("message"),
+    message.trim(),
   ].join("\n");
 }
 
@@ -1049,12 +1051,21 @@ export function ContactForm() {
   const sending = contact.request !== null;
   const ready = contact.search !== null;
   // The committed state the fields were last written from, and the page it was written on.
+  const guide = contact.guide;
+  const context = guideContext(contact);
+  const onDetails = guide.step === "details";
+  const answered = answerRows(guide.answers, context, "sv").length > 0;
+  const overflow = messageOverflow(enquiryMessage(guide.answers, context, contact.draft, lang));
+  // After a sent enquiry the emptied form gives way to the confirmation, unless a new link waits to be added.
+  const finished = onDetails && contact.outcome === "sent" && contact.owner === "empty" && !contact.pending && !contact.limitation;
+  const { headingRef, movedRef } = useStepFocus(finished ? "sent" : guide.step);
   const reflectedRef = useRef<{ state: ContactState<WebsitePackageId>; pathname: string } | null>(null);
 
   const [invalidFields, setInvalidFields] = useState<ContactField[]>([]);
 
   function markInvalid(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!onDetails) return;
     const form = event.currentTarget;
     const field = event.target as HTMLInputElement | HTMLTextAreaElement;
     const name = field.name as ContactField;
@@ -1154,15 +1165,26 @@ export function ContactForm() {
     }
 
     const { state } = reflected;
+    // Sending belongs to the contact details; the questions never send anything.
+    if (state.guide.step !== "details") return;
+    // The answers join the customer's message here and nowhere else.
+    const message = enquiryMessage(state.guide.answers, guideContext(state), state.draft, lang);
+    if (messageOverflow(message)) {
+      textarea.focus();
+      return;
+    }
     const started = send({
       name: state.fields.name,
       email: state.fields.email,
-      message: state.draft,
+      message,
       website: websiteRef.current?.value ?? "",
       packageId: state.selection,
       revision: state.revision,
     });
-    if (started) setCopyState("idle");
+    if (started) {
+      setCopyState("idle");
+      movedRef.current = true;
+    }
   }
 
   async function handleCopy() {
@@ -1170,7 +1192,7 @@ export function ContactForm() {
     if (!form) return;
     const selectedPackage = getWebsitePackage(selectedPackageId);
     const copied = await copyText(
-      composeEnquiryCopy(form, sv, sv ? selectedPackage?.name.sv : selectedPackage?.name.en),
+      composeEnquiryCopy(form, sv, enquiryMessage(guide.answers, context, contact.draft, lang), sv ? selectedPackage?.name.sv : selectedPackage?.name.en),
     );
     setCopyState(copied ? "copied" : "failed");
   }
@@ -1196,7 +1218,14 @@ export function ContactForm() {
           <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
       )}
-      {showHandoffNote && (
+      {!finished && (
+        <GuideTop
+          contact={contact}
+          sv={sv}
+          onSkip={onDetails || !ready ? null : () => { movedRef.current = true; dispatch({ type: "guide-skip" }); }}
+        />
+      )}
+      {showHandoffNote && !finished && (
         <div className={`contact-package-context contact-handoff${contact.integration?.planner ? " contact-planner-handoff" : ""}`} role="status">
           {notice && <p>{handoffNoticeText(notice, sv)}</p>}
           {notice?.kind === "pending" && (notice.fits ? (
@@ -1231,7 +1260,7 @@ export function ContactForm() {
           )}
         </div>
       )}
-      {selectedPackageId && (
+      {selectedPackageId && !finished && (
         <div className="contact-package-context contact-package-selection" role="status">
           <span>{sv ? "Valt paket" : "Selected package"}</span>
           <strong>
@@ -1241,6 +1270,28 @@ export function ContactForm() {
           </strong>
         </div>
       )}
+      {!onDetails && <GuideQuestionStep contact={contact} dispatch={dispatch} sv={sv} ready={ready} headingRef={headingRef} movedRef={movedRef} />}
+      {finished && (
+        <div className="guide-step guide-done">
+          <h2 ref={headingRef} tabIndex={-1}>
+            {CAPABILITIES.contactSubmissions ? (sv ? "Då hörs vi snart!" : "Talk to you soon!") : (sv ? "Klart!" : "Done!")}
+          </h2>
+        </div>
+      )}
+      {/* Always in the document, so the fields keep mirroring the draft while the questions are shown. */}
+      <div className="guide-step guide-details" hidden={!onDetails || finished}>
+      <div className="guide-heading">
+        <h2 ref={onDetails && !finished ? headingRef : undefined} tabIndex={-1}>
+          {answered ? (sv ? "Då var vi nästan klara!" : "Almost done!") : (sv ? "Hur når jag dig?" : "How do I reach you?")}
+        </h2>
+        <p>
+          {answered
+            ? (sv ? "Jag använder dina svar för att ge dig ett mer relevant och personligt svar." : "I use your answers to give you a more relevant, personal reply.")
+            : (sv ? "Skriv ditt namn och din e-post, så svarar jag dig personligen." : "Enter your name and email and I’ll reply to you personally.")}
+        </p>
+      </div>
+      <GuideSummary contact={contact} sv={sv} onEdit={(step) => { movedRef.current = true; dispatch({ type: "guide-edit", step }); }} />
+      <div className="guide-person">
       <div className="field">
       <label>
         {sv ? "Namn" : "Name"}
@@ -1279,29 +1330,36 @@ export function ContactForm() {
       </label>
       {fieldError("email")}
       </div>
+      </div>
 
       <div className="field">
       <label>
-        {sv ? "Berätta om ditt projekt" : "Tell me about your project"}
+        {answered
+          ? (sv ? "Vill du berätta något mer? (valfritt)" : "Anything else you’d like to tell me? (optional)")
+          : (sv ? "Berätta kort vad du behöver" : "Tell me briefly what you need")}
         <textarea
           ref={messageRef}
           disabled={!ready}
           name={ready ? "message" : undefined}
           onInput={(event) => autoResizeTextarea(event.currentTarget)}
           onChange={(event) => dispatch({ type: "edit", text: event.currentTarget.value })}
-          rows={5}
-          placeholder={
-            sv
-              ? "Vad vill du bygga?"
-              : "What would you like to build?"
-          }
-          minLength={10}
+          rows={answered ? 3 : 5}
+          placeholder={messagePrompt(guide.answers, context)[lang]}
+          // Optional once a question is answered: the answers already say what the enquiry is about.
+          minLength={answered ? undefined : 10}
           maxLength={5000}
-          required
+          required={!answered}
           {...fieldState("message")}
         />
       </label>
       {fieldError("message")}
+      {overflow > 0 && (
+        <span className="field-error" role="alert">
+          {sv
+            ? `Meddelandet och dina svar är tillsammans ${overflow} tecken för långa. Korta meddelandet för att kunna skicka.`
+            : `Your message and answers together are ${overflow} characters too long. Shorten the message to send it.`}
+        </span>
+      )}
       </div>
 
       {/* Honeypot for simple spam protection */}
@@ -1320,8 +1378,8 @@ export function ContactForm() {
       {CAPABILITIES.contactSubmissions ? (
         <p className="form-privacy-note">
           {sv
-            ? "Jag använder dina uppgifter för att svara dig. Leder förfrågan inte till ett uppdrag raderas den normalt sex månader efter vår senaste kontakt. "
-            : "I use your details to reply to you. If the enquiry does not lead to a project, it is normally deleted six months after our last contact. "}
+            ? "Dina uppgifter används för att besvara din förfrågan och hantera ett eventuellt samarbete. Du hamnar inte på någon marknadsföringslista, och jag säljer aldrig dina personuppgifter. Leder förfrågan inte till ett uppdrag raderas den normalt sex månader efter vår senaste kontakt. "
+            : "Your details are used to answer your enquiry and handle any work we do together. You are not added to a marketing list, and I never sell your personal data. If the enquiry does not lead to a project, it is normally deleted six months after our last contact. "}
           <Link href="/integritet">{sv ? "Läs integritetspolicyn" : "Read the privacy policy"}</Link>
         </p>
       ) : (
@@ -1331,8 +1389,13 @@ export function ContactForm() {
         </p>
       )}
 
+      <div className="guide-nav">
+      {/* A handoff already describes the enquiry, so its visitors are not sent back into the questions. */}
+      {(answered || !contact.integration) && previousStep(guide.answers, "details", context) && (
+        <GuideBack sv={sv} onBack={() => { movedRef.current = true; dispatch({ type: "guide-back" }); }} />
+      )}
       <button
-        className="button button-primary button-full"
+        className="button button-primary"
         type="submit"
         disabled={sending || !ready}
       >
@@ -1347,8 +1410,10 @@ export function ContactForm() {
           </>
         )}
       </button>
+      </div>
+      </div>
 
-      {contact.outcome === "not-ready" && (
+      {onDetails && contact.outcome === "not-ready" && (
         <p className="form-note form-note-error" role="alert">
           {sv
             ? "Meddelandet skickades inte, eftersom formuläret just uppdaterades efter att adressen ändrades. Kontrollera det och skicka igen."
@@ -1365,8 +1430,15 @@ export function ContactForm() {
               : "Thank you! Your message has been sent."}
         </p>
       )}
+      {finished && (
+        <p>
+          <button type="button" className="contact-handoff-add" onClick={() => { movedRef.current = true; dispatch({ type: "new-enquiry" }); }}>
+            {sv ? "Skriv ett nytt meddelande" : "Write a new message"}
+          </button>
+        </p>
+      )}
 
-      {contact.outcome === "sent-earlier-version" && (
+      {onDetails && contact.outcome === "sent-earlier-version" && (
         <p className="form-note form-note-success" role="status">
           {sv
             ? "Tack! Meddelandet har skickats som det såg ut när du skickade det. Ändringarna du gjort sedan dess har inte skickats och finns kvar i formuläret."
@@ -1374,7 +1446,7 @@ export function ContactForm() {
         </p>
       )}
 
-      {contact.outcome === "failed" && (
+      {onDetails && contact.outcome === "failed" && (
         <div className="contact-fallback">
           <p className="form-note form-note-error" role="alert">
             {sv

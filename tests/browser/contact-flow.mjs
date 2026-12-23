@@ -108,7 +108,18 @@ async function observe(page) {
   }));
 }
 
+/** Shows the contact details when the questions or the confirmation are shown instead. No answer is given. */
+async function openDetails(page) {
+  await page.waitForFunction(() => document.querySelector("form.contact-form")?.dataset.contactReady === "true");
+  if (await page.locator('input[name="name"]').isVisible()) return;
+  const again = page.locator(".guide-done ~ p .contact-handoff-add");
+  if (await again.count()) await again.click();
+  if (!(await page.locator('input[name="name"]').isVisible())) await page.click(".guide-top .guide-link");
+  await page.locator('input[name="name"]').waitFor();
+}
+
 async function submit(page, fallback = "Ett testmeddelande från flödestesterna.") {
+  await openDetails(page);
   await page.fill('input[name="name"]', "Testperson");
   await page.fill('input[name="email"]', "test@example.com");
   if (!(await page.inputValue('textarea[name="message"]'))) await page.fill('textarea[name="message"]', fallback);
@@ -136,6 +147,7 @@ async function consistent(page, tag) {
 }
 
 async function fillContact(page, message) {
+  await openDetails(page);
   await page.fill('input[name="name"]', "Testperson");
   await page.fill('input[name="email"]', "test@example.com");
   if (message !== undefined) await page.fill('textarea[name="message"]', message);
@@ -257,6 +269,7 @@ const sequences = {
   async "explicit language choice wins over the URL hint"(page, tag) {
     check((await observe(page)).htmlLang === "en", `${tag}: the URL hint applies on arrival`);
     await toggleLanguage(page);
+    await openDetails(page);
     await page.fill('textarea[name="message"]', "Ett meddelande skrivet efter bytet.");
     await page.fill('input[name="name"]', "Testperson");
     const state = await observe(page);
@@ -329,6 +342,7 @@ const sequences = {
   },
   async "existing draft, then a handoff"(page, tag) {
     const draft = "Hej, jag undrar över priser för en liten sajt.";
+    await openDetails(page);
     await page.fill('textarea[name="message"]', draft);
     await go(page, PLANNER);
     let state = await observe(page);
@@ -370,6 +384,7 @@ const sequences = {
   },
   async "near the message limit"(page, tag) {
     const draft = "k".repeat(4_950);
+    await openDetails(page);
     await page.fill('textarea[name="message"]', draft);
     await go(page, COMBINED);
     const state = await observe(page);

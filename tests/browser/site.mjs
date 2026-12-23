@@ -27,6 +27,13 @@ const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const { CAPABILITIES } = await import("../../app/lib/release-profile.ts");
 const sendsEnquiries = CAPABILITIES.contactSubmissions;
 
+/** From the guided questions straight to the contact details, without answering anything. */
+async function openDetails(page) {
+  await page.waitForFunction(() => document.querySelector("form.contact-form")?.dataset.contactReady === "true");
+  if (!(await page.locator('input[name="name"]').isVisible())) await page.click(".guide-top .guide-link");
+  await page.locator('input[name="name"]').waitFor();
+}
+
 let passed = 0;
 let failed = 0;
 function check(ok, label) {
@@ -99,6 +106,7 @@ for (const engine of engines) {
     const context = await newContext(browser, { lang: "sv", theme: "dark", width: 1280 });
     const page = await context.newPage();
     await page.goto(`${baseUrl}/kontakt`, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => document.querySelector("form.contact-form")?.dataset.contactReady === "true");
     await page.keyboard.press("Tab");
     const focus = await page.evaluate(() => {
       const element = document.activeElement;
@@ -109,6 +117,12 @@ for (const engine of engines) {
     check(Boolean(focus), `${engine} keyboard: Tab moves focus into the page`);
     check(Boolean(focus?.outline), `${engine} keyboard: focused element has a visible indicator`);
     let reachedSubmit = false;
+    // By keyboard alone: the skip button opens the contact details, and Tab continues from there.
+    for (let index = 0; index < 30; index += 1) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => document.activeElement?.matches(".guide-top .guide-link"))) break;
+    }
+    await page.keyboard.press("Enter");
     for (let index = 0; index < 60 && !reachedSubmit; index += 1) {
       await page.keyboard.press("Tab");
       reachedSubmit = await page.evaluate(() => document.activeElement?.getAttribute("type") === "submit");
@@ -140,6 +154,7 @@ for (const engine of engines) {
       await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(status === 200 ? { ok: true } : { error: "Upstream failure" }) });
     });
     await page.goto(`${baseUrl}/kontakt`, { waitUntil: "networkidle" });
+    await openDetails(page);
     await page.fill('input[name="name"]', "Testperson");
     await page.fill('input[name="email"]', "test@example.com");
     await page.fill('textarea[name="message"]', "Ett testmeddelande från webbläsartesterna.");
@@ -235,6 +250,7 @@ for (const engine of engines) {
       const violations = await page.evaluate(async () => (await window.axe.run({ runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] })).violations.map((item) => item.id));
       check(violations.length === 0, `${tag}: axe WCAG 2.1 AA ${violations.join(" ")}`);
     }
+    await openDetails(page);
     await page.fill('input[name="name"]', "Testperson");
     await page.fill('input[name="email"]', "test@example.com");
     if (link.append) {
@@ -302,8 +318,8 @@ for (const engine of engines) {
     const cardTop = await page.locator(".package-card").first().evaluate((card) => card.getBoundingClientRect().top);
     check(cardTop < 260, `${tag}: the first package follows the title directly (${Math.round(cardTop)})`);
     await page.goto(`${baseUrl}/kontakt`, { waitUntil: "networkidle" });
-    const nameField = await page.locator('input[name="name"]').boundingBox();
-    check(nameField.y + nameField.height < 780, `${tag}: the first form field is on the first screen (${Math.round(nameField.y + nameField.height)})`);
+    const lastAnswer = await page.locator(".guide-option").last().boundingBox();
+    check(lastAnswer.y + lastAnswer.height < 780, `${tag}: every answer to the first question is on the first screen (${Math.round(lastAnswer.y + lastAnswer.height)})`);
     await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
     const layout = await page.evaluate(() => {
       const middle = (selector) => { const box = document.querySelector(selector).getBoundingClientRect(); return box.left + box.width / 2; };

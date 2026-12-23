@@ -1,4 +1,5 @@
 import { MESSAGE_LIMIT, type PrefillSummary, type SectionId } from "./contact-fields.ts";
+import { answerQuestion, nextStep, previousStep, questionSteps, resumeStep, setGuideText, type GuideAnswers, type GuideContext, type GuideStep, type GuideTextField, type QuestionId } from "./contact-guide.ts";
 import { readContactImport, contactLinkContext } from "./contact-link.ts";
 import type { PackageNames } from "./planner-contact.ts";
 
@@ -28,7 +29,10 @@ import type { PackageNames } from "./planner-contact.ts";
  *   customer owns the draft. The customer adds it explicitly, or not at all.
  * - `limitation`: the current import cannot be tracked, either because the
  *   history is full or because its canonical identity is too large.
- * - `revision`: counts every change to the message, name or email.
+ * - `guide`: the guided questions (contact-guide.ts): the answers, the step
+ *   shown, and whether the customer came from the summary to change one answer.
+ *   Answers never touch `draft`; the two are combined only in the request.
+ * - `revision`: counts every change to the message, name, email or answers.
  * - `request` and `outcome`: the request in flight, its sent revision and its
  *   pending import at the time of sending, and the last request's outcome.
  *   `completedRequestId` lets the provider release its guard after commit.
@@ -58,6 +62,7 @@ export type ContactState<Id extends string = string> = {
   handled: string[];
   pending: ImportBlock | null;
   limitation: "history" | "identity" | null;
+  guide: { step: GuideStep; answers: GuideAnswers; editing: boolean };
   revision: number;
   request: { id: number; revision: number; pendingKey: string | null } | null;
   completedRequestId: number | null;
@@ -75,6 +80,19 @@ export type ContactAction<Id extends string = string> =
   | { type: "edit"; text: string }
   /** The customer changed their name or email. */
   | { type: "edit-field"; field: keyof ContactFields; value: string }
+  /** The customer chose an answer. The step stays until "guide-next". */
+  | { type: "guide-answer"; step: QuestionId; option: string }
+  /** The customer typed in an optional field beside an answer. */
+  | { type: "guide-text"; field: GuideTextField; value: string }
+  /** Continue from an answered question. Ignored if another step is shown by then. */
+  | { type: "guide-next"; from: QuestionId }
+  | { type: "guide-back" }
+  /** Straight to the contact details, keeping every answer. */
+  | { type: "guide-skip" }
+  /** Change one answer from the summary, then return to it. */
+  | { type: "guide-edit"; step: QuestionId }
+  /** After a sent enquiry, begin another. */
+  | { type: "new-enquiry" }
   /** The customer asked to add the pending import to their draft. */
   | { type: "add-pending" }
   /** A request started, sending the draft as it was at `revision`. Refused while another is in flight. */
@@ -85,11 +103,17 @@ export type ContactAction<Id extends string = string> =
   | { type: "submit-failed"; id: number };
 
 const EMPTY_FIELDS: ContactFields = { name: "", email: "" };
+const NO_ANSWERS: GuideAnswers = {};
+
+export function guideContext(state: Pick<ContactState, "selection">): GuideContext {
+  return { package: state.selection !== null };
+}
 
 export function initialContactState<Id extends string>(): ContactState<Id> {
   return {
     search: null, selection: null, integration: null, currentKey: null,
     draft: "", fields: EMPTY_FIELDS, owner: "empty", imported: null, handled: [], pending: null, limitation: null,
+    guide: { step: "type", answers: NO_ANSWERS, editing: false },
     revision: 0, request: null, completedRequestId: null, outcome: null,
   };
 }
@@ -106,55 +130,121 @@ export function importIdentity(search: string, packages: readonly PackageNames[]
 export function contactReducer<Id extends string>(state: ContactState<Id>, action: ContactAction<Id>): ContactState<Id> {
   const next = step(state, action);
   if (next === state) return next;
-  const changed = next.draft !== state.draft || next.fields.name !== state.fields.name || next.fields.email !== state.fields.email;
+  const changed = next.draft !== state.draft || next.fields.name !== state.fields.name || next.fields.email !== state.fields.email
+    || next.guide.answers !== state.guide.answers;
   return changed ? { ...next, revision: state.revision + 1 } : next;
 }
 
+function linkKind(state: ContactState) {
+  return state.integration ? "handoff" : state.selection ? "package" : "none";
+}
+
+/**
+ * The step to show once an address is applied. A message to review, or a
+ * handoff that already says what the visitor needs, goes straight to the
+ * contact details. Otherwise the step is kept while the kind of link is the
+ * same, and the questions resume where they were left when it is not.
+ */
+function arrive<Id extends string>(previous: ContactState<Id>, next: ContactState<Id>): ContactState<Id> {
+  const { guide } = next;
+  const context = guideContext(next);
+  const sameKind = previous.search !== null && linkKind(previous) === linkKind(next) && previous.currentKey === next.currentKey;
+  if (sameKind && (guide.step === "details" || questionSteps(guide.answers, context).includes(guide.step))) return next;
+  // Whoever is sending, or has to send again, stays where the outcome is shown.
+  const unfinished = next.request !== null || (next.outcome !== null && next.outcome !== "sent");
+  const described = unfinished || next.integration !== null || next.pending !== null || next.limitation !== null || next.draft !== "";
+  return { ...next, guide: { ...guide, step: described ? "details" : resumeStep(guide.answers, context), editing: false } };
+}
+
 function step<Id extends string>(state: ContactState<Id>, action: ContactAction<Id>): ContactState<Id> {
+  const { guide } = state;
+  // Answering or skipping after a sent enquiry begins the next one, so its confirmation goes.
+  const outcome = state.outcome === "sent" ? null : state.outcome;
   switch (action.type) {
-    case "navigate": {
-      const search = normalise(action.search);
-      // Idempotent: a repeated effect, a re-render or a remount on the same URL never re-imports.
-      if (search === state.search) return state;
-
-      let { draft, owner, fields } = state;
-      if (state.search === null) {
-        if (action.restoredDraft) {
-          draft = action.restoredDraft;
-          owner = "customer";
-        }
-        fields = { name: action.restoredFields?.name || fields.name, email: action.restoredFields?.email || fields.email };
-      }
-
-      const context = contactLinkContext(search, action.packages);
-      const details = readContactImport(search, action.packages);
-      const block: ImportBlock | null = details?.key ? { ...details.summary, key: details.key } : null;
-      const limitation = details && !block ? "identity" : null;
-      const base = {
-        ...state,
-        search,
-        selection: context.kind === "website-package" ? context.packageId : null,
-        integration: context.kind === "integration" ? { audit: context.audit, planner: context.planner } : null,
-        currentKey: block?.key ?? null,
-        draft,
-        fields,
-        owner,
-      };
-
-      if (owner === "customer") {
-        // The customer's draft is never changed by navigation. An import it
-        // has not handled waits for an explicit request.
-        if (!block || state.handled.includes(block.key)) return { ...base, pending: null, limitation };
-        return { ...base, pending: block, limitation: state.handled.length >= HANDLED_IMPORT_LIMIT ? "history" : null };
-      }
-      // An untouched import belongs to the link it came from: it follows the URL.
-      if (block) {
-        // The same import in another language: the draft keeps the language it was written in.
-        if (owner === "import" && state.imported?.key === block.key) return { ...base, pending: null, limitation: null };
-        return { ...base, draft: block.text, owner: "import", imported: block, handled: [block.key], pending: null, limitation: null };
-      }
-      return { ...base, draft: "", owner: "empty", imported: null, handled: [], pending: null, limitation };
+    case "navigate":
+      return arrive(state, applyLink(state, action));
+    case "guide-answer": {
+      const answers = answerQuestion(guide.answers, action.step, action.option, guideContext(state));
+      if (answers === guide.answers) return state;
+      // Another kind of enquiry has other questions, so changing it continues through them.
+      return { ...state, outcome, guide: { ...guide, answers, editing: guide.editing && action.step !== "type" } };
     }
+    case "guide-text": {
+      const answers = setGuideText(guide.answers, action.field, action.value);
+      return answers === guide.answers ? state : { ...state, guide: { ...guide, answers } };
+    }
+    case "guide-next": {
+      if (guide.step !== action.from || guide.answers[action.from] === undefined) return state;
+      return { ...state, guide: { ...guide, step: guide.editing ? "details" : nextStep(guide.answers, action.from, guideContext(state)), editing: false } };
+    }
+    case "guide-back": {
+      const back = guide.editing ? "details" : previousStep(guide.answers, guide.step, guideContext(state));
+      return back ? { ...state, guide: { ...guide, step: back, editing: false } } : state;
+    }
+    case "guide-skip":
+      return { ...state, outcome, guide: { ...guide, step: "details", editing: false } };
+    case "guide-edit":
+      if (!questionSteps(guide.answers, guideContext(state)).includes(action.step)) return state;
+      return { ...state, guide: { ...guide, step: action.step, editing: true } };
+    case "new-enquiry":
+      if (state.request || state.outcome !== "sent") return state;
+      return { ...state, outcome: null, guide: { ...guide, step: resumeStep(guide.answers, guideContext(state)), editing: false } };
+    default:
+      return stepForm(state, action);
+  }
+}
+
+type GuideActionType = `guide-${string}` | "new-enquiry";
+type NavigateAction<Id extends string> = Extract<ContactAction<Id>, { type: "navigate" }>;
+type FormAction = Exclude<ContactAction, { type: "navigate" | GuideActionType }>;
+
+/** Applies an address to the selection, the import and the draft. */
+function applyLink<Id extends string>(state: ContactState<Id>, action: NavigateAction<Id>): ContactState<Id> {
+  const search = normalise(action.search);
+  // Idempotent: a repeated effect, a re-render or a remount on the same URL never re-imports.
+  if (search === state.search) return state;
+
+  let { draft, owner, fields } = state;
+  if (state.search === null) {
+    if (action.restoredDraft) {
+      draft = action.restoredDraft;
+      owner = "customer";
+    }
+    fields = { name: action.restoredFields?.name || fields.name, email: action.restoredFields?.email || fields.email };
+  }
+
+  const context = contactLinkContext(search, action.packages);
+  const details = readContactImport(search, action.packages);
+  const block: ImportBlock | null = details?.key ? { ...details.summary, key: details.key } : null;
+  const limitation = details && !block ? "identity" : null;
+  const base = {
+    ...state,
+    search,
+    selection: context.kind === "website-package" ? context.packageId : null,
+    integration: context.kind === "integration" ? { audit: context.audit, planner: context.planner } : null,
+    currentKey: block?.key ?? null,
+    draft,
+    fields,
+    owner,
+  };
+
+  if (owner === "customer") {
+    // The customer's draft is never changed by navigation. An import it
+    // has not handled waits for an explicit request.
+    if (!block || state.handled.includes(block.key)) return { ...base, pending: null, limitation };
+    return { ...base, pending: block, limitation: state.handled.length >= HANDLED_IMPORT_LIMIT ? "history" : null };
+  }
+  // An untouched import belongs to the link it came from: it follows the URL.
+  if (block) {
+    // The same import in another language: the draft keeps the language it was written in.
+    if (owner === "import" && state.imported?.key === block.key) return { ...base, pending: null, limitation: null };
+    return { ...base, draft: block.text, owner: "import", imported: block, handled: [block.key], pending: null, limitation: null };
+  }
+  return { ...base, draft: "", owner: "empty", imported: null, handled: [], pending: null, limitation };
+}
+
+function stepForm<Id extends string>(state: ContactState<Id>, action: FormAction): ContactState<Id> {
+  switch (action.type) {
     case "edit":
       if (action.text === state.draft) return state;
       return { ...state, draft: action.text, owner: "customer" };
@@ -186,6 +276,7 @@ function step<Id extends string>(state: ContactState<Id>, action: ContactAction<
       return {
         ...completed,
         draft: "", fields: EMPTY_FIELDS, owner: "empty", imported: null, handled: [], pending,
+        guide: { step: "details", answers: NO_ANSWERS, editing: false },
         limitation: state.limitation === "identity" ? "identity" : null,
         outcome: "sent",
       };
