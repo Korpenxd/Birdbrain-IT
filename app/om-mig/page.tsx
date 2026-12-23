@@ -2,7 +2,8 @@
 "use client";
 
 import Link from "next/link";
-import { AppWindow, Axe, Box, Boxes, Cloud, Database, DatabaseZap, Drama, Hash, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { AppWindow, Axe, Box, Boxes, Cloud, Database, DatabaseZap, Drama, Hash, Pause, Play, type LucideIcon } from "lucide-react";
 
 import { Arrow, CtaStrip, useLanguage } from "../components/site-shell";
 import { EVALUATION, EVALUATION_TEXT } from "../lib/release-profile";
@@ -158,7 +159,7 @@ function AboutRavenArtwork() {
       focusable="false"
     >
       <defs>
-        <image id="about-raven-source" href="/images/about-raven.svg" width="1254" height="1254" />
+        <image id="about-raven-source" href="/images/about-raven-800.webp" width="1254" height="1254" />
         <linearGradient id="about-raven-construction-gradient" x1="8%" y1="10%" x2="86%" y2="82%">
           <stop offset="0%" stopColor="#62c6ff" />
           <stop offset="48%" stopColor="#536cff" />
@@ -261,6 +262,7 @@ function AboutRavenArtwork() {
 export default function AboutPage() {
   const { lang } = useLanguage();
   const sv = lang === "sv";
+  const [toolsPaused, setToolsPaused] = useState(false);
   return (
     <main className="page-shell inner-page">
       <section className="about-hero about-raven-hero">
@@ -344,8 +346,19 @@ export default function AboutPage() {
       </section>
 
       <section className="toolbox" aria-labelledby="toolbox-title">
-        <h2 id="toolbox-title">{sv ? "Teknik jag jobbar med" : "Tools I work with"}</h2>
-        <div className="tool-marquee">
+        <div className="toolbox-heading">
+          <h2 id="toolbox-title">{sv ? "Teknik jag jobbar med" : "Tools I work with"}</h2>
+          {/* Hovering pauses the rows too, but touch screens and keyboards need a control. */}
+          <button
+            type="button"
+            className="tool-marquee-toggle"
+            aria-label={toolsPaused ? (sv ? "Starta rörelsen" : "Start the motion") : (sv ? "Pausa rörelsen" : "Pause the motion")}
+            onClick={() => setToolsPaused((paused) => !paused)}
+          >
+            {toolsPaused ? <Play aria-hidden="true" /> : <Pause aria-hidden="true" />}
+          </button>
+        </div>
+        <div className={`tool-marquee${toolsPaused ? " is-paused" : ""}`}>
           {toolRows.map((row, index) => (
             <div className={`tool-marquee-row${index ? " tool-marquee-reverse" : ""}`} key={index}>
               <div className="tool-marquee-track">

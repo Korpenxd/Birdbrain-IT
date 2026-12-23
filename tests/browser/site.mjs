@@ -288,6 +288,64 @@ for (const engine of engines) {
     await context.close();
   }
 
+  // Phones: package details fold, the cards follow the title, the form starts on the first screen, links are easy to tap.
+  for (const lang of ["sv", "en"]) {
+    const context = await browser.newContext({ viewport: { width: 360, height: 780 }, hasTouch: true, ...(engine === "firefox" ? {} : { isMobile: true }) });
+    await context.addInitScript((language) => localStorage.setItem("birdbrain-language", language), lang);
+    const page = await context.newPage();
+    const tag = `${engine} ${lang} phone`;
+    await page.goto(`${baseUrl}/paket`, { waitUntil: "networkidle" });
+    check(await page.locator(".package-feature-list:visible").count() === 0, `${tag}: package details start folded`);
+    await page.locator(".package-fold summary").first().click();
+    check(await page.locator(".package-feature-list:visible").count() === 1, `${tag}: one tap opens one package`);
+    await page.evaluate(() => scrollTo(0, 0));
+    const cardTop = await page.locator(".package-card").first().evaluate((card) => card.getBoundingClientRect().top);
+    check(cardTop < 260, `${tag}: the first package follows the title directly (${Math.round(cardTop)})`);
+    await page.goto(`${baseUrl}/kontakt`, { waitUntil: "networkidle" });
+    const nameField = await page.locator('input[name="name"]').boundingBox();
+    check(nameField.y + nameField.height < 780, `${tag}: the first form field is on the first screen (${Math.round(nameField.y + nameField.height)})`);
+    await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
+    const layout = await page.evaluate(() => {
+      const middle = (selector) => { const box = document.querySelector(selector).getBoundingClientRect(); return box.left + box.width / 2; };
+      return {
+        off: [".hero h1", ".hero-raven", ".hero-offer", ".hero .button", ".hero .text-link", ".home-about img", ".home-about h2"].filter((selector) => Math.abs(middle(selector) - document.documentElement.clientWidth / 2) > 2),
+        titlesFirst: [...document.querySelectorAll(".project")].every((project) => project.querySelector("h3").getBoundingClientRect().bottom <= project.querySelector(".project-media").getBoundingClientRect().top),
+      };
+    });
+    check(layout.off.length === 0, `${tag}: hero and profile are centred ${layout.off.join(", ")}`);
+    check(layout.titlesFirst, `${tag}: each project's name sits above its picture`);
+    const raven = await page.locator(".raven-vector-art").first().evaluate((image) => image.currentSrc);
+    check(raven.endsWith("/images/ruven-800.avif") || raven.endsWith("/images/ruven-800.webp"), `${tag}: small raven image (${raven.split("/").pop()})`);
+    if (engine !== "firefox") {
+      const short = await page.evaluate(() => [...document.querySelectorAll("main a.text-link, .closing-cta-actions a, .site-footer a")].filter((link) => {
+        link.scrollIntoView({ block: "center", behavior: "instant" });
+        const box = link.getBoundingClientRect();
+        const middle = box.top + box.height / 2;
+        return ![middle - 21, middle + 21].every((y) => link.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+      }).map((link) => link.textContent.trim()));
+      check(short.length === 0, `${tag}: links take a tap within 44 px ${short.join(", ")}`);
+    }
+    await context.close();
+  }
+
+  // Wider screens show every package detail without a control; the tools can be paused by button.
+  {
+    const context = await newContext(browser, { lang: "sv", theme: "dark", width: 1280 });
+    const page = await context.newPage();
+    await page.goto(`${baseUrl}/paket`, { waitUntil: "networkidle" });
+    const heights = await page.locator(".package-feature-list, .step-facts").evaluateAll((lists) => lists.map((list) => list.getBoundingClientRect().height));
+    check(heights.length === 7 && heights.every((height) => height > 30), `${engine} desktop: every package and process detail is open`);
+    check(await page.locator(".phone-fold > summary:visible").count() === 0, `${engine} desktop: no fold controls`);
+    await page.goto(`${baseUrl}/om-mig`, { waitUntil: "networkidle" });
+    const states = () => page.evaluate(() => document.getAnimations().filter((animation) => animation.animationName === "tool-marquee").map((animation) => animation.playState).join());
+    await page.locator(".tool-marquee-toggle").focus();
+    await page.keyboard.press("Enter");
+    const paused = await states();
+    await page.keyboard.press("Enter");
+    check(paused === "paused,paused" && await states() === "running,running", `${engine} tools carousel: the button pauses and restarts it`);
+    await context.close();
+  }
+
   await browser.close();
 }
 

@@ -47,7 +47,10 @@ export function CaseStudies() {
             <li key={item.href}>
               <p className="case-evidence-figure">{sv ? item.figure.sv : item.figure.en}</p>
               <p><Highlight text={result} mark={sv ? item.mark.sv : item.mark.en} /></p>
-              <p className="case-evidence-limits">{limits}</p>
+              <details className="phone-fold">
+                <summary>{sv ? "Så mättes det" : "How it was measured"}</summary>
+                <p className="case-evidence-limits">{limits}</p>
+              </details>
               <p className="case-evidence-source">
                 <a href={item.href} rel="noreferrer">{item.source}</a>
               </p>

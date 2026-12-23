@@ -718,6 +718,8 @@ export function Raven({
   const sceneClass = hero ? "hero-raven" : compact ? "raven-art raven-art-compact" : "raven-art";
   const usesOriginalRaven = asset === "/images/ruven.svg";
   const sceneRef = useAnimationPauseClass<HTMLDivElement>();
+  // The SVG originals are megabytes of traced paths; scripts/render-ravens.mjs makes these images from them.
+  const rendered = asset.replace(/\.svg$/, "");
 
   return (
     <div
@@ -727,17 +729,21 @@ export function Raven({
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <img
-        className="raven-vector-art"
-        src={asset}
-        alt=""
-        width={usesOriginalRaven ? "1204" : "1254"}
-        height={usesOriginalRaven ? "1306" : "1254"}
-        loading={priority || afterContent ? "eager" : "lazy"}
-        decoding="async"
-        fetchPriority={priority ? "high" : "auto"}
-        draggable={false}
-      />
+      <picture>
+        <source type="image/avif" media="(max-width: 640px)" srcSet={`${rendered}-800.avif`} />
+        <source type="image/avif" srcSet={`${rendered}-1240.avif`} />
+        <img
+          className="raven-vector-art"
+          src={`${rendered}-800.webp`}
+          alt=""
+          width={usesOriginalRaven ? "1204" : "1254"}
+          height={usesOriginalRaven ? "1306" : "1254"}
+          loading={priority || afterContent ? "eager" : "lazy"}
+          decoding="async"
+          fetchPriority={priority ? "high" : "auto"}
+          draggable={false}
+        />
+      </picture>
       {processGears ? (
         <ProcessGears priority={priority} />
       ) : emoteAsset ? (

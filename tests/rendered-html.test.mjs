@@ -121,8 +121,8 @@ test("package route exposes its offer, links and SEO metadata", async () => {
   assert.doesNotMatch(html, /Det här ingår inte/);
   assert.match(html, /offereras individuellt utifrån vad som kan återanvändas/);
   assert.match(html, /id="varde"/);
-  // The page keeps one comparison (the glance table and cards): no second guide, calculator or step list.
-  assert.doesNotMatch(html, /Vilket paket passar|value-calculator|Från val till lansering|class="package-table/);
+  // The cards are the only comparison: no table, guide, calculator or step list.
+  assert.doesNotMatch(html, /Paketen i korthet|Vilket paket passar|value-calculator|Från val till lansering|class="package-table/);
   assert.match(html, /Vad en bättre webbplats har gett andra/);
   assert.match(html, /90 bokningar/);
   assert.match(html, /Birdbrain IT har inte tagit fram dem/);

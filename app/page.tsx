@@ -66,9 +66,6 @@ export default function Home() {
       <section className="page-shell home-section" aria-labelledby="home-work-title">
         <div className="section-heading-row">
           <h2 id="home-work-title">{sv ? "Några saker jag har byggt" : "A few things I’ve built"}</h2>
-          <Link className="text-link" href="/arbete">
-            {sv ? "Se alla projekt" : "View all projects"} <Arrow />
-          </Link>
         </div>
 
         <div className="home-projects">

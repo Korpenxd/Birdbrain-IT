@@ -52,13 +52,6 @@ const packageFeatures: Array<{ sv: Array<[string, string]>; en: Array<[string, s
   },
 ];
 
-// The differences that usually decide the choice, shown before the full packages on phones.
-const keyDifferences = [
-  { sv: ["Sidor", "1–2", "Upp till 10"], en: ["Pages", "1–2", "Up to 10"] },
-  { sv: ["Redigera själv", "Efter överenskommelse", "Utvalda delar"], en: ["Edit it yourself", "By agreement", "Selected parts"] },
-  { sv: ["Revisionsrundor", "1", "2"], en: ["Revision rounds", "1", "2"] },
-];
-
 // The third option: no fixed price, scoped and quoted per project.
 const customPackage = {
   sv: {
@@ -100,6 +93,14 @@ const customPackage = {
 } as const;
 
 type Fact = [string, string];
+
+/** "Betalning, leveranstid och express" */
+function listTerms(terms: string[], and: string) {
+  const [first, ...rest] = terms;
+  const lower = [first, ...rest.map((term) => term.toLowerCase())];
+  return `${lower.slice(0, -1).join(", ")} ${and} ${lower.at(-1)}`;
+}
+
 /** The phrase in each step's text that is picked out in colour. */
 const processMarks = [
   {
@@ -164,33 +165,6 @@ export default function PackagePage() {
         {!CAPABILITIES.offersAvailable && <p className="evaluation-context">{EVALUATION_TEXT.packages[sv ? "sv" : "en"]}</p>}
       </section>
 
-      <table className="package-glance">
-        <caption>{sv ? "Paketen i korthet" : "The packages at a glance"}</caption>
-        <thead>
-          <tr>
-            <td />
-            {WEBSITE_PACKAGES.map((item) => (
-              <th scope="col" key={item.id}>
-                {sv ? item.name.sv : item.name.en}
-                <span>{item.priceExVat} {sv ? "exkl. moms" : "excl. VAT"}</span>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {keyDifferences.map((row) => {
-            const [label, base, plus] = sv ? row.sv : row.en;
-            return (
-              <tr key={label}>
-                <th scope="row">{label}</th>
-                <td>{base}</td>
-                <td>{plus}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
       <section className="package-grid" aria-label={sv ? "Webbpaket" : "Website packages"}>
         {WEBSITE_PACKAGES.map((item, index) => (
           <article className={`package-card package-card-${index === 0 ? "base" : "plus"}`} key={item.id}>
@@ -201,11 +175,14 @@ export default function PackagePage() {
               <p className="package-vat-price">{item.priceIncVat} {sv ? "inkl. moms" : "incl. VAT"}</p>
               <p className="package-card-description">{index === 0 ? (sv ? "Allt som behövs för att bli hittad, se professionell ut och få förfrågningar, samlat på en eller två sidor." : "Everything you need to be found, look professional and receive enquiries, on one or two pages.") : (sv ? "För företag som vill synas för fler sökningar, uppdatera innehåll själva och se vad som ger förfrågningar." : "For businesses that want to show up for more searches, update content themselves and see what brings in enquiries.")}</p>
             </div>
-            <ul className="package-feature-list">
-              {(sv ? packageFeatures[index].sv : packageFeatures[index].en).map(([feature, why]) => (
-                <li key={feature}><strong>{feature}</strong> <span>{why}</span></li>
-              ))}
-            </ul>
+            <details className="phone-fold package-fold">
+              <summary>{sv ? "Allt som ingår" : "Everything included"}</summary>
+              <ul className="package-feature-list">
+                {(sv ? packageFeatures[index].sv : packageFeatures[index].en).map(([feature, why]) => (
+                  <li key={feature}><strong>{feature}</strong> <span>{why}</span></li>
+                ))}
+              </ul>
+            </details>
             <Link className="button button-primary" href={item.contactHref}>
               {sv ? `Välj ${item.name.sv}` : `Choose ${item.name.en}`} <Arrow />
             </Link>
@@ -220,14 +197,20 @@ export default function PackagePage() {
             <p className="package-card-description">{customPackage[lang].description}</p>
             <p className="package-card-planner"><Link className="text-link" href="/verktyg">{customPackage[lang].planner} <Arrow /></Link></p>
           </div>
-          <ul className="package-feature-list">
-            {customPackage[lang].features.map(([feature, why]) => (
-              <li key={feature}><strong>{feature}</strong> <span>{why}</span></li>
-            ))}
-          </ul>
+          <details className="phone-fold package-fold">
+            <summary>{sv ? "Det här kan ingå" : "What it can include"}</summary>
+            <ul className="package-feature-list">
+              {customPackage[lang].features.map(([feature, why]) => (
+                <li key={feature}><strong>{feature}</strong> <span>{why}</span></li>
+              ))}
+            </ul>
+          </details>
           <Link className="button button-primary" href="/kontakt">{customPackage[lang].cta} <Arrow /></Link>
         </article>
       </section>
+
+      {/* Phones go straight from the title to the cards; the introduction's one condition follows them. */}
+      <p className="package-grid-note">{sv ? "Priserna gäller företag, även enskilda firmor." : "Prices are for businesses, including sole traders."}</p>
 
       <section className="package-section package-process" id="process" aria-labelledby="process-title">
         <h2 id="process-title">{sv ? "Så går ett projekt till" : "How a project works"}</h2>
@@ -235,14 +218,23 @@ export default function PackagePage() {
         <ol className="step-list">
           {processSteps.map((step, index) => {
             const [title, description, facts] = sv ? step.sv : step.en;
+            const factList = (
+              <dl className="step-facts">
+                {facts.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
+              </dl>
+            );
             return (
               <li key={title}>
                 <span aria-hidden="true">{index + 1}</span>
                 <h3>{title}</h3>
                 <p><Highlight text={description} mark={processMarks[index][lang]} /></p>
-                <dl className="step-facts">
-                  {facts.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
-                </dl>
+                {/* A single fact is shorter than a control that hides it. */}
+                {facts.length === 1 ? factList : (
+                  <details className="phone-fold">
+                    <summary>{listTerms(facts.map(([term]) => term), sv ? "och" : "and")}</summary>
+                    {factList}
+                  </details>
+                )}
               </li>
             );
           })}
