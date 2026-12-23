@@ -201,8 +201,11 @@ function step<Id extends string>(state: ContactState<Id>, action: ContactAction<
       const shown = shownStep(state, action.step);
       return shown === guide.step ? state : { ...state, guide: { ...guide, step: shown, editing: false } };
     }
-    case "guide-skip":
-      return { ...state, outcome, guide: { ...guide, step: "details", editing: false } };
+    case "guide-skip": {
+      // In the first question, skipping is chosen instead of the other answers, so an earlier choice and what followed it go.
+      const answers = guide.step === "type" && Object.keys(guide.answers).length ? NO_ANSWERS : guide.answers;
+      return { ...state, outcome, guide: { ...guide, answers, step: "details", editing: false } };
+    }
     case "guide-edit":
       if (!questionSteps(guide.answers, guideContext(state)).includes(action.step)) return state;
       return { ...state, guide: { ...guide, step: action.step, editing: true } };

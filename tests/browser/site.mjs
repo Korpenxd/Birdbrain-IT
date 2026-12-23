@@ -30,7 +30,7 @@ const sendsEnquiries = CAPABILITIES.contactSubmissions;
 /** From the guided questions straight to the contact details, without answering anything. */
 async function openDetails(page) {
   await page.waitForFunction(() => document.querySelector("form.contact-form")?.dataset.contactReady === "true");
-  if (!(await page.locator('input[name="name"]').isVisible())) await page.click(".guide-top .guide-link");
+  if (!(await page.locator('input[name="name"]').isVisible())) await page.click(".guide-skip");
   await page.locator('input[name="name"]').waitFor();
 }
 
@@ -120,7 +120,7 @@ for (const engine of engines) {
     // By keyboard alone: the skip button opens the contact details, and Tab continues from there.
     for (let index = 0; index < 30; index += 1) {
       await page.keyboard.press("Tab");
-      if (await page.evaluate(() => document.activeElement?.matches(".guide-top .guide-link"))) break;
+      if (await page.evaluate(() => document.activeElement?.matches(".guide-skip"))) break;
     }
     await page.keyboard.press("Enter");
     for (let index = 0; index < 60 && !reachedSubmit; index += 1) {

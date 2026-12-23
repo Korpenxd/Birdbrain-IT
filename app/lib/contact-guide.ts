@@ -8,7 +8,7 @@ import { MESSAGE_LIMIT, type Locale, type Localized } from "./contact-fields.ts"
  * the message only when the customer sends it.
  */
 
-export type QuestionId = "type" | "site" | "goal" | "brand" | "start" | "budget";
+export type QuestionId = "type" | "solution" | "site" | "goal" | "brand" | "start" | "budget";
 export type GuideStep = QuestionId | "details";
 
 export type GuideAnswers = Readonly<Partial<Record<QuestionId, string>> & {
@@ -48,9 +48,9 @@ const WEBSITE_GOALS: readonly GuideOption[] = [
 ];
 
 const DIGITAL_GOALS: readonly GuideOption[] = [
-  { id: "time", title: { sv: "Spara tid", en: "Save time" }, text: { sv: "Mindre manuellt arbete och dubbelarbete.", en: "Less manual and repeated work." } },
-  { id: "overview", title: { sv: "Få bättre överblick", en: "Get a better overview" }, text: { sv: "Samla information på ett ställe.", en: "Keep information in one place." } },
-  { id: "service", title: { sv: "Erbjuda något nytt", en: "Offer something new" }, text: { sv: "En tjänst eller funktion för mina kunder.", en: "A service or feature for my customers." } },
+  { id: "time", title: { sv: "Mindre manuellt arbete och dubbelarbete", en: "Less manual and repeated work" } },
+  { id: "overview", title: { sv: "Kunder, bokningar och ordrar på ett ställe", en: "Customers, bookings and orders in one place" } },
+  { id: "service", title: { sv: "En tjänst eller funktion för mina kunder", en: "A service or feature for my customers" } },
   UNSURE,
 ];
 
@@ -60,8 +60,17 @@ const QUESTIONS: Record<QuestionId, GuideQuestion> = {
     label: { sv: "Gäller", en: "Regarding" },
     options: [
       { id: "website", title: { sv: "En hemsida", en: "A website" }, text: { sv: "Skapa nytt eller förbättra befintligt.", en: "Build a new one or improve the one you have." } },
-      { id: "digital", title: { sv: "En digital lösning", en: "A digital solution" }, text: { sv: "System, verktyg eller automatisering.", en: "Systems, tools or automation." } },
-      { id: "other", title: { sv: "Något annat", en: "Something else" }, text: { sv: "En fråga, support eller hjälp att komma vidare.", en: "A question, support or help moving forward." } },
+      { id: "digital", title: { sv: "System, verktyg eller automatiseringar", en: "Systems, tools or automations" } },
+    ],
+  },
+  solution: {
+    title: { sv: "Vad är det du behöver?", en: "What do you need?" },
+    label: { sv: "Typ av lösning", en: "Type of solution" },
+    options: [
+      { id: "system", title: { sv: "Ett system", en: "A system" }, text: { sv: "Till exempel onlinebokning, ett kundregister eller en kundportal.", en: "Such as online booking, a customer register or a client portal." } },
+      { id: "tool", title: { sv: "Ett verktyg", en: "A tool" }, text: { sv: "Till exempel en priskalkylator på hemsidan eller ett verktyg som räknar fram offerter.", en: "Such as a price calculator on your website or a tool that works out quotes." } },
+      { id: "automation", title: { sv: "En automatisering", en: "An automation" }, text: { sv: "Till exempel fakturor, påminnelser eller orderbekräftelser som skickas automatiskt.", en: "Such as invoices, reminders or order confirmations sent automatically." } },
+      { ...UNSURE, text: { sv: "Beskriv problemet i meddelandet, så föreslår jag en lösning.", en: "Describe the problem in your message and I’ll suggest a solution." } },
     ],
   },
   site: {
@@ -94,7 +103,7 @@ const QUESTIONS: Record<QuestionId, GuideQuestion> = {
     label: { sv: "Start", en: "Start" },
     options: [
       { id: "soon", title: { sv: "Så snart som möjligt", en: "As soon as possible" } },
-      { id: "months", title: { sv: "Inom några månader", en: "Within a few months" } },
+      { id: "flexible", title: { sv: "Jag är flexibel", en: "I’m flexible" } },
       { id: "exploring", title: { sv: "Jag undersöker mina möjligheter", en: "I’m exploring my options" } },
     ],
   },
@@ -112,8 +121,7 @@ const QUESTIONS: Record<QuestionId, GuideQuestion> = {
 
 const STEPS: Record<string, readonly QuestionId[]> = {
   website: ["type", "site", "goal", "brand", "start", "budget"],
-  digital: ["type", "goal", "start", "budget"],
-  other: ["type"],
+  digital: ["type", "solution", "goal", "start", "budget"],
 };
 
 function kindOf(answers: GuideAnswers, context: GuideContext) {
@@ -239,7 +247,6 @@ export function messageOverflow(message: string) {
 export function messagePrompt(answers: GuideAnswers, context: GuideContext): Localized {
   const { goal, site } = relevantAnswers(answers, context);
   const kind = kindOf(answers, context);
-  if (kind === "other") return { sv: "Vad undrar du över, eller vad behöver du hjälp med?", en: "What are you wondering about, or what do you need help with?" };
   if (kind === "digital") return goal === "time"
     ? { sv: "Vilket arbete tar mest tid idag?", en: "Which work takes the most time today?" }
     : { sv: "Hur gör ni idag, och vad skulle ni vilja ändra?", en: "How do you work today, and what would you like to change?" };
@@ -248,5 +255,5 @@ export function messagePrompt(answers: GuideAnswers, context: GuideContext): Loc
     if (goal === "customers") return { sv: "Vilka kunder vill du nå, och vad ska de göra på hemsidan?", en: "Which customers do you want to reach, and what should they do on the website?" };
     return { sv: "Berätta gärna kort om ditt företag.", en: "Feel free to tell me briefly about your business." };
   }
-  return { sv: "Vad vill du bygga?", en: "What would you like to build?" };
+  return { sv: "Vad undrar du över, eller vad behöver du hjälp med?", en: "What are you wondering about, or what do you need help with?" };
 }

@@ -1057,15 +1057,18 @@ html[data-theme="light"] .tool-logo {
 }
 
 /* Contact. The raven asks on the left, the visitor answers on the right. */
+/* The first column is as wide as the heading's two lines, so the questions stand
+   right beside the words with no empty strip between them. */
 .contact-layout {
+  --contact-title: clamp(2.2rem, 3.8vw, 3.8rem);
   display: grid;
-  grid-template-columns: minmax(280px, 0.72fr) minmax(0, 1fr);
+  grid-template-columns: calc(var(--contact-title) * 8.3) minmax(0, 1fr);
   align-items: start;
-  gap: clamp(36px, 6vw, 96px);
+  gap: clamp(32px, 4.6vw, 72px);
 }
 
 .contact-intro h1 {
-  font-size: clamp(2.2rem, 3.5vw, 3.4rem);
+  font-size: var(--contact-title);
 }
 
 .contact-hero.contact-intro p {
@@ -1077,7 +1080,6 @@ html[data-theme="light"] .tool-logo {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  margin-top: 14px;
   color: var(--text);
   font-size: 0.95rem;
   line-height: 1.5;
@@ -1091,9 +1093,24 @@ html[data-theme="light"] .tool-logo {
   color: var(--accent);
 }
 
+/* The first column is as wide as the line under the heading, so the raven is
+   centred under the words and not in the wider page column. */
+.contact-intro {
+  display: grid;
+  grid-template-columns: fit-content(100%) minmax(0, 1fr);
+}
+
+.contact-intro h1 {
+  grid-column: 1 / -1;
+}
+
+/* The drawing sits 6% right of the middle of its frame. */
 .contact-intro .raven-art-compact {
-  width: min(78%, 270px);
+  grid-column: 1;
+  width: min(90%, 330px);
   margin: 10px 0 0;
+  justify-self: center;
+  translate: -6% 0;
 }
 
 .contact-more {
@@ -2642,6 +2659,7 @@ html[data-theme="light"] .package-card {
   }
 
   .contact-intro h1 {
+    grid-column: 1;
     font-size: clamp(1.75rem, 8vw, 2.2rem);
   }
 
@@ -2659,6 +2677,7 @@ html[data-theme="light"] .package-card {
     grid-area: 1 / 2;
     width: 100%;
     margin: 0;
+    translate: none;
   }
 
   .contact-layout {

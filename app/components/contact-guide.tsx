@@ -1,7 +1,7 @@
 "use client";
 
 import { type Dispatch, type KeyboardEvent, type MouseEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AppWindow, ArrowLeft, Check, Clock, Compass, LayoutDashboard, MessageCircle, Sparkles, Users, Workflow } from "lucide-react";
+import { AppWindow, ArrowLeft, ArrowRight, Check, Clock, Compass, LayoutDashboard, Sparkles, Users, Workflow } from "lucide-react";
 import { BUDGET_DIGITS, SITE_URL_LIMIT, answerRows, extraField, guideQuestion, previousStep, questionSteps, type GuideStep, type GuideTextField, type QuestionId } from "../lib/contact-guide";
 import { guideContext, type ContactAction, type ContactState } from "../lib/contact-state";
 import type { WebsitePackageId } from "../lib/packages";
@@ -17,7 +17,7 @@ const ADVANCE_DELAY = 170;
 
 /** Icons only where they help tell the answers apart: the kind of help and the goal. */
 const ICONS: Partial<Record<QuestionId, Record<string, typeof Check>>> = {
-  type: { website: AppWindow, digital: Workflow, other: MessageCircle },
+  type: { website: AppWindow, digital: Workflow },
   goal: { customers: Users, brand: Sparkles, simplify: Clock, time: Clock, overview: LayoutDashboard, service: Sparkles, unsure: Compass },
 };
 
@@ -43,12 +43,13 @@ export function useStepFocus(step: string) {
   return { headingRef, movedRef };
 }
 
-type StepEntry = { step: GuideStep; from: GuideStep | null };
+/** `trail` names the steps in the entries right before this one, so the way back is known at once. */
+type StepEntry = { step: GuideStep; trail: readonly GuideStep[] };
 const ENTRY = "birdbrainGuide";
 
 function currentEntry(): StepEntry | null {
   const entry = (window.history.state as Record<string, unknown> | null)?.[ENTRY] as StepEntry | undefined;
-  return entry && typeof entry.step === "string" ? entry : null;
+  return entry && typeof entry.step === "string" && Array.isArray(entry.trail) ? entry : null;
 }
 
 function writeEntry(how: "pushState" | "replaceState", entry: StepEntry) {
@@ -56,7 +57,7 @@ function writeEntry(how: "pushState" | "replaceState", entry: StepEntry) {
   window.history[how]({ [ENTRY]: entry }, "");
 }
 
-/** WebKit drops a history.back() made while the router still handles the previous one, so later ones wait. */
+/** WebKit drops a move made while the router still handles the previous one, so a move after another waits. */
 const SETTLE = 120;
 
 /**
@@ -64,7 +65,10 @@ const SETTLE = 120;
  * or in the browser goes to the previous question instead of leaving the page.
  * The contact state decides which step is shown; this only follows it, and the
  * right step is on screen before any entry is tidied up. An entry holds the
- * name of a step, never an answer.
+ * names of steps, never an answer.
+ *
+ * Entries that no longer apply are passed in one move, never one by one: a
+ * visitor pressing Back meanwhile must not have the press lost or leave the page.
  */
 export function useStepHistory({ step, search, resolve, onShow }: {
   step: GuideStep;
@@ -77,28 +81,32 @@ export function useStepHistory({ step, search, resolve, onShow }: {
   // What is on screen, and for which address.
   const shownRef = useRef<{ step: GuideStep; search: string } | null>(null);
   const poppedRef = useRef(false);
-  // A history.back() of our own is on its way.
-  const movingRef = useRef(false);
+  // A move of our own: about to be made (the visitor may still act first), or made and on its way.
+  const moveRef = useRef<"none" | "waiting" | "sent">("none");
   const timerRef = useRef<number | undefined>(undefined);
 
-  /** Goes back one entry. If the browser drops it, the current entry is renamed to the step on screen instead. */
-  const moveBack = useCallback((wait: number) => {
-    movingRef.current = true;
+  /** Goes back. If the browser drops the move, the current entry is renamed to the step on screen instead. */
+  const moveBack = useCallback((entries: number, wait: number) => {
     window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      window.history.back();
+    const move = () => {
+      moveRef.current = "sent";
+      window.history.go(-entries);
       timerRef.current = window.setTimeout(() => {
-        if (!movingRef.current) return;
-        movingRef.current = false;
+        moveRef.current = "none";
         const shown = shownRef.current;
-        if (shown && currentEntry()?.step !== shown.step) writeEntry("replaceState", { step: shown.step, from: null });
+        const entry = currentEntry();
+        if (shown && entry?.step !== shown.step) writeEntry("replaceState", { step: shown.step, trail: entry?.trail ?? [] });
       }, 600);
-    }, wait);
+    };
+    if (!wait) return move();
+    moveRef.current = "waiting";
+    timerRef.current = window.setTimeout(move, wait);
   }, []);
 
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
-  useEffect(() => {
+  // Together with the change on screen: a press on Back in between would otherwise leave the page.
+  useLayoutEffect(() => {
     if (search === null) return;
     const shown = shownRef.current;
     shownRef.current = { step, search };
@@ -106,32 +114,48 @@ export function useStepHistory({ step, search, resolve, onShow }: {
     if (!shown || shown.search !== search || poppedRef.current) {
       // Arrived here, or the browser moved here: name the entry, add none.
       poppedRef.current = false;
-      if (!movingRef.current && entry?.step !== step) writeEntry("replaceState", { step, from: entry && entry.from !== step ? entry.from : null });
+      if (moveRef.current === "none" && entry?.step !== step) writeEntry("replaceState", { step, trail: entry?.trail ?? [] });
       return;
     }
-    if (shown.step === step || movingRef.current) return;
-    if (entry?.from === step) return moveBack(0);
-    if (entry?.step !== shown.step) writeEntry("replaceState", { step: shown.step, from: null });
-    writeEntry("pushState", { step, from: shown.step });
+    if (shown.step === step || moveRef.current === "sent") return;
+    const trail = entry?.trail ?? [];
+    if (moveRef.current === "waiting") {
+      // The visitor went on before the move was made: go to that step instead, or stay and continue from here.
+      const at = trail.lastIndexOf(step);
+      if (at >= 0) return moveBack(trail.length - at, SETTLE);
+      window.clearTimeout(timerRef.current);
+      moveRef.current = "none";
+    }
+    if (trail.at(-1) === step) return moveBack(1, 0);
+    if (entry?.step !== shown.step) writeEntry("replaceState", { step: shown.step, trail });
+    writeEntry("pushState", { step, trail: [...trail, shown.step] });
   }, [step, search, moveBack]);
 
   // Before paint, so it always answers for the state on screen.
   useLayoutEffect(() => {
+    /** How many entries back the step on screen is, or else the nearest one that still applies. */
+    function distance({ trail }: StepEntry, target: GuideStep) {
+      const at = trail.lastIndexOf(target);
+      if (at >= 0) return trail.length - at;
+      for (let index = trail.length - 1; index > 0; index -= 1) if (resolve(trail[index]) === trail[index]) return trail.length - index;
+      return trail.length;
+    }
     function onPopState() {
       const shown = shownRef.current;
-      const moving = movingRef.current;
-      movingRef.current = false;
+      const own = moveRef.current === "sent";
+      moveRef.current = "none";
       window.clearTimeout(timerRef.current);
       // Another address is applied by the form itself.
       if (!shown || new URLSearchParams(window.location.search).toString() !== shown.search) return;
       const entry = currentEntry();
       if (!entry) return;
       const target = resolve(entry.step);
-      if (moving) {
+      if (own) {
         if (entry.step === shown.step) return;
         // The visitor was quicker than the browser, or the entry is a question no longer asked: go on to the step on screen.
-        if (entry.from === shown.step || (target !== entry.step && entry.from !== null)) moveBack(SETTLE);
-        else writeEntry("pushState", { step: shown.step, from: entry.step });
+        const passed = target !== entry.step || entry.trail.includes(shown.step);
+        if (passed && entry.trail.length) moveBack(distance(entry, shown.step), SETTLE);
+        else writeEntry("pushState", { step: shown.step, trail: [...entry.trail, entry.step] });
         return;
       }
       if (target !== shown.step) {
@@ -139,14 +163,16 @@ export function useStepHistory({ step, search, resolve, onShow }: {
         onShow(target);
       }
       // As after sending: pass the questions that are gone, so they do not cost further presses.
-      if (target !== entry.step && entry.from !== null) moveBack(SETTLE);
+      if (target !== entry.step && entry.trail.length) moveBack(distance(entry, target), SETTLE);
     }
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   });
 }
 
-/** Progress and the way straight to the contact details. */
+const skipText = (sv: boolean) => (sv ? "Hoppa till kontaktuppgifter" : "Skip to contact details");
+
+/** Progress and, after the first question, the way straight to the contact details. The first question has it among its choices. */
 export function GuideTop({ contact, sv, onSkip }: { contact: GuideProps["contact"]; sv: boolean; onSkip: (() => void) | null }) {
   const { step, answers } = contact.guide;
   const steps = questionSteps(answers, guideContext(contact));
@@ -162,9 +188,9 @@ export function GuideTop({ contact, sv, onSkip }: { contact: GuideProps["contact
   return (
     <div className="guide-top">
       <p className="guide-count">{text}</p>
-      {onSkip && (
-        <button type="button" className="guide-link" onClick={onSkip}>
-          {sv ? "Hoppa till kontaktuppgifter" : "Skip to contact details"}
+      {onSkip && step !== "type" && (
+        <button type="button" className="guide-link guide-skip" onClick={onSkip}>
+          {skipText(sv)}
         </button>
       )}
       <span className="guide-progress" aria-hidden="true"><span style={{ scale: `${share} 1` }} /></span>
@@ -213,6 +239,12 @@ export function GuideQuestionStep({ contact, dispatch, sv, ready, headingRef, mo
     }, delay);
   }
 
+  function skip() {
+    if (advancing) return;
+    movedRef.current = true;
+    dispatch({ type: "guide-skip" });
+  }
+
   // Enter in an optional field continues. It must never submit the form from a question.
   function continueOnEnter(event: KeyboardEvent<HTMLInputElement>, from: QuestionId) {
     if (event.key !== "Enter") return;
@@ -250,6 +282,12 @@ export function GuideQuestionStep({ contact, dispatch, sv, ready, headingRef, mo
             </button>
           );
         })}
+        {step === "type" && (
+          <button type="button" className="guide-option guide-skip" disabled={!ready} onClick={skip}>
+            <ArrowRight className="guide-option-icon" aria-hidden="true" />
+            <span className="guide-option-text"><strong>{skipText(sv)}</strong></span>
+          </button>
+        )}
       </div>
       {field && (
         <div className="guide-extra" ref={extraRef}>

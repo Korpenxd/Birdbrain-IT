@@ -114,7 +114,7 @@ async function openDetails(page) {
   if (await page.locator('input[name="name"]').isVisible()) return;
   const again = page.locator(".guide-done ~ p .contact-handoff-add");
   if (await again.count()) await again.click();
-  if (!(await page.locator('input[name="name"]').isVisible())) await page.click(".guide-top .guide-link");
+  if (!(await page.locator('input[name="name"]').isVisible())) await page.click(".guide-skip");
   await page.locator('input[name="name"]').waitFor();
 }
 

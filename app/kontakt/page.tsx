@@ -13,11 +13,6 @@ export default function ContactPage() {
       <section className="contact-layout">
         <div className="contact-hero contact-intro">
           <h1>{sv ? "Berätta vad du behöver hjälp med" : "Tell me what you need help with"}</h1>
-          <p>
-            {sv
-              ? "Svara på några korta frågor. Namn och e-post frågar jag om sist, så att jag kan svara dig personligen."
-              : "Answer a few short questions. I ask for your name and email last, so that I can reply to you personally."}
-          </p>
           <p className="contact-reassurance">
             <ShieldCheck aria-hidden="true" />
             {sv ? "Inga reklamutskick. Ingen försäljning av personuppgifter." : "No marketing emails. No selling of personal data."}

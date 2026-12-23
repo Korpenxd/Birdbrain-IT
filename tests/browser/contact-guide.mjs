@@ -34,7 +34,7 @@ async function pick(page, option, then) {
   await page.click(`[data-option="${option}"]`);
   if (then) await at(page, then);
 }
-const skip = (page) => page.click(".guide-top .guide-link");
+const skip = (page) => page.click(".guide-skip");
 const back = (page) => page.locator(".guide-back:visible").click();
 const next = (page) => page.click(".guide-continue");
 const rows = (page) => page.locator(".guide-summary dl > div").evaluateAll((items) => items.map((item) => `${item.querySelector("dt").textContent}: ${item.querySelector("dd").textContent}`));
@@ -52,7 +52,7 @@ async function website(page) {
   await pick(page, "no", "goal");
   await pick(page, "customers", "brand");
   await pick(page, "partly", "start");
-  await pick(page, "months", "budget");
+  await pick(page, "flexible", "budget");
 }
 
 const sequences = {
@@ -66,19 +66,19 @@ const sequences = {
     await at(page, "goal");
     await pick(page, "customers", "brand");
     await pick(page, "partly", "start");
-    await pick(page, "months", "budget");
+    await pick(page, "flexible", "budget");
     await pick(page, "yes");
     await page.fill(".guide-extra input", "25000 kr");
     check((await page.inputValue(".guide-extra input")) === "25 000", `${tag}: the budget shows digits only, grouped`);
     await page.press(".guide-extra input", "Enter");
     await at(page, "details");
-    check((await rows(page)).join("|") === "Gäller: En hemsida|Hemsida idag: Ja, exempel.se|Främsta mål: Nå fler kunder|Grafisk profil: Delvis|Start: Inom några månader|Budget: cirka 25 000 kr exkl. moms", `${tag}: the summary has every answer`);
+    check((await rows(page)).join("|") === "Gäller: En hemsida|Hemsida idag: Ja, exempel.se|Främsta mål: Nå fler kunder|Grafisk profil: Delvis|Start: Jag är flexibel|Budget: cirka 25 000 kr exkl. moms", `${tag}: the summary has every answer`);
     check(await page.inputValue('textarea[name="message"]') === "", `${tag}: the answers are not put in the visitor's message`);
     await person(page);
     await page.fill('textarea[name="message"]', "Hej!");
     const payload = await send(page);
     if (sendsEnquiries) {
-      check(payload.message === "Svar på frågorna i kontaktformuläret:\nGäller: En hemsida\nHemsida idag: Ja, exempel.se\nFrämsta mål: Nå fler kunder\nGrafisk profil: Delvis\nStart: Inom några månader\nBudget: cirka 25 000 kr exkl. moms\n\nMeddelande:\nHej!", `${tag}: one request with the answers, then the message`);
+      check(payload.message === "Svar på frågorna i kontaktformuläret:\nGäller: En hemsida\nHemsida idag: Ja, exempel.se\nFrämsta mål: Nå fler kunder\nGrafisk profil: Delvis\nStart: Jag är flexibel\nBudget: cirka 25 000 kr exkl. moms\n\nMeddelande:\nHej!", `${tag}: one request with the answers, then the message`);
       check(payload.packageId === null && Object.keys(payload).sort().join() === "email,message,name,packageId,website", `${tag}: the payload has the accepted shape`);
     }
     await at(page, "sent");
@@ -88,25 +88,22 @@ const sequences = {
     check(await page.locator('[aria-pressed="true"].guide-option').count() === 0, `${tag}: a new enquiry starts without the old answers`);
   },
   async "digital solution, no message or budget"(page, tag) {
-    await pick(page, "digital", "goal");
+    await pick(page, "digital", "solution");
+    check(await page.locator(".guide-option").evaluateAll((items) => items.map((item) => item.dataset.option).join()) === "system,tool,automation,unsure", `${tag}: asks what kind of solution`);
+    await pick(page, "automation", "goal");
     check(await page.locator('[data-option="time"]').count() === 1 && await page.locator('[data-option="customers"]').count() === 0, `${tag}: its own goals`);
     await pick(page, "time", "start");
     await pick(page, "exploring", "budget");
     await pick(page, "skip", "details");
     await person(page);
     const payload = await send(page);
-    if (sendsEnquiries) check(payload.message.endsWith("Gäller: En digital lösning\nFrämsta mål: Spara tid\nStart: Jag undersöker mina möjligheter"), `${tag}: sends without a message, and no skipped budget`);
-  },
-  async "something else goes straight to the contact details"(page, tag) {
-    await pick(page, "other", "details");
-    check((await page.getAttribute('textarea[name="message"]', "placeholder")).startsWith("Vad undrar du"), `${tag}: the prompt fits a question`);
-    await person(page);
-    const payload = await send(page);
-    if (sendsEnquiries) check(payload.message.endsWith("Gäller: Något annat"), `${tag}: the message is optional`);
+    if (sendsEnquiries) check(payload.message.endsWith("Gäller: System, verktyg eller automatiseringar\nTyp av lösning: En automatisering\nFrämsta mål: Mindre manuellt arbete och dubbelarbete\nStart: Jag undersöker mina möjligheter"), `${tag}: sends without a message, and no skipped budget`);
   },
   async "skip without answers"(page, tag) {
+    check((await page.locator(".guide-option strong").allInnerTexts()).join("|") === "En hemsida|System, verktyg eller automatiseringar|Hoppa till kontaktuppgifter" && await page.locator(".guide-skip").count() === 1, `${tag}: three clear choices, and one way to skip`);
     await skip(page);
     await at(page, "details");
+    check((await page.getAttribute('textarea[name="message"]', "placeholder")).startsWith("Vad undrar du"), `${tag}: the prompt fits any question`);
     await person(page);
     await page.click('button[type="submit"]');
     check(await page.locator("#contact-message-error").isVisible() && page.received.length === 0, `${tag}: a message is asked for when nothing else says what it is about`);
@@ -114,11 +111,22 @@ const sequences = {
     const payload = await send(page);
     if (sendsEnquiries) check(payload.message === "Hej, jag har en fråga.", `${tag}: the message is sent exactly as written`);
   },
+  async "skip instead of an earlier choice"(page, tag) {
+    await website(page);
+    await skip(page);
+    await at(page, "details");
+    check((await rows(page)).length === 5, `${tag}: skipping a later question keeps the answers`);
+    await page.locator(".guide-summary button").first().click();
+    await at(page, "type");
+    await skip(page);
+    await at(page, "details");
+    check(await page.locator(".guide-summary").count() === 0, `${tag}: chosen in the first question, it replaces the earlier choice`);
+  },
   async "back, changed answers and the summary"(page, tag) {
     await website(page);
     await back(page);
     await at(page, "start");
-    check(await page.getAttribute('[data-option="months"]', "aria-pressed") === "true", `${tag}: the earlier answer is still chosen`);
+    check(await page.getAttribute('[data-option="flexible"]', "aria-pressed") === "true", `${tag}: the earlier answer is still chosen`);
     await next(page);
     await at(page, "budget");
     await pick(page, "advice", "details");
@@ -128,9 +136,10 @@ const sequences = {
     check((await rows(page))[3] === "Grafisk profil: Ja, den är etablerad", `${tag}: one answer changed, straight back to the summary`);
     await page.locator(".guide-summary button").first().click();
     await at(page, "type");
-    await pick(page, "digital", "goal");
+    await pick(page, "digital", "solution");
+    await pick(page, "tool", "goal");
     await pick(page, "overview", "details");
-    check((await rows(page)).join("|") === "Gäller: En digital lösning|Främsta mål: Få bättre överblick|Start: Inom några månader|Budget: Jag vill ha en rekommendation", `${tag}: irrelevant answers are gone, the others kept`);
+    check((await rows(page)).join("|") === "Gäller: System, verktyg eller automatiseringar|Typ av lösning: Ett verktyg|Främsta mål: Kunder, bokningar och ordrar på ett ställe|Start: Jag är flexibel|Budget: Jag vill ha en rekommendation", `${tag}: irrelevant answers are gone, the others kept`);
   },
   async "the browser's back button goes through the questions"(page, tag) {
     await website(page);
@@ -159,10 +168,10 @@ const sequences = {
     await page.locator('header a[href="/kontakt"]').first().click();
     await page.waitForURL("**/kontakt");
     await at(page, "type");
-    await pick(page, "digital", "goal");
-    await pick(page, "time", "start");
+    await pick(page, "digital", "solution");
+    await pick(page, "system", "goal");
     await page.goBack();
-    await at(page, "goal");
+    await at(page, "solution");
     await page.goBack();
     await at(page, "type");
     await page.goBack();
@@ -173,7 +182,7 @@ const sequences = {
     await at(page, "type");
     check(await page.getAttribute('[data-option="digital"]', "aria-pressed") === "true", `${tag}: the answers are kept`);
     await next(page);
-    await at(page, "start");
+    await at(page, "goal");
     check(true, `${tag}: Continue goes to the first question not answered`);
   },
   async "leaving from the middle and coming back"(page, tag) {
@@ -185,7 +194,7 @@ const sequences = {
     await at(page, "budget");
     await page.goBack();
     await at(page, "start");
-    check(await page.getAttribute('[data-option="months"]', "aria-pressed") === "true", `${tag}: same question, and back continues from there`);
+    check(await page.getAttribute('[data-option="flexible"]', "aria-pressed") === "true", `${tag}: same question, and back continues from there`);
   },
   async "the page's own Back and the browser's agree"(page, tag) {
     await website(page);
@@ -222,7 +231,8 @@ const sequences = {
     check(true, `${tag}: the browser's history has caught up`);
   },
   async "back after sending"(page, tag) {
-    await pick(page, "digital", "goal");
+    await pick(page, "digital", "solution");
+    await pick(page, "unsure", "goal");
     await pick(page, "time", "start");
     await pick(page, "soon", "budget");
     await pick(page, "skip", "details");
@@ -235,10 +245,26 @@ const sequences = {
     // Leftover entries are passed in the background; a new enquiry works from here either way.
     await page.waitForTimeout(1_000);
     check(await step(page) === "type", `${tag}: stays there`);
-    await pick(page, "other", "details");
+    await skip(page);
+    await at(page, "details");
     await page.goBack();
     await at(page, "type");
     check(page.received.length === (sendsEnquiries ? 1 : 0), `${tag}: back works in the next enquiry, and nothing is sent again`);
+  },
+  async "quick presses on back after sending"(page, tag) {
+    await website(page);
+    await pick(page, "skip", "details");
+    await person(page);
+    await send(page);
+    await at(page, "sent");
+    await page.goBack();
+    await at(page, "type");
+    // No waiting: the old entries are still being passed, and the new step has only just appeared.
+    await skip(page);
+    await at(page, "details");
+    await page.goBack();
+    await at(page, "type");
+    check(new URL(page.url()).pathname === "/kontakt", `${tag}: no press is lost, and none leaves the page`);
   },
   async "keyboard only"(page, tag) {
     await page.locator('[data-option="website"]').focus();
@@ -277,7 +303,7 @@ const sequences = {
     if (sendsEnquiries) check(payload.message.startsWith("Answers to the questions in the contact form:\nRegarding: A website"), `${tag}: sent in the language shown`);
   },
   async "answers and draft survive leaving the page"(page, tag) {
-    await pick(page, "digital", "goal");
+    await pick(page, "digital", "solution");
     await skip(page);
     await person(page);
     await page.fill('textarea[name="message"]', "Min egen text.");
@@ -286,7 +312,7 @@ const sequences = {
     await page.locator('header a[href="/kontakt"]').first().click();
     await page.waitForURL("**/kontakt");
     await page.waitForFunction(() => document.querySelector("form.contact-form")?.dataset.contactReady === "true");
-    check(await step(page) === "details" && (await rows(page)).join() === "Gäller: En digital lösning" && await page.inputValue('textarea[name="message"]') === "Min egen text." && await page.inputValue('input[name="name"]') === "Testperson", `${tag}: everything is kept in the tab`);
+    check(await step(page) === "details" && (await rows(page)).join() === "Gäller: System, verktyg eller automatiseringar" && await page.inputValue('textarea[name="message"]') === "Min egen text." && await page.inputValue('input[name="name"]') === "Testperson", `${tag}: everything is kept in the tab`);
     await page.reload();
     await page.waitForFunction(() => document.querySelector("form.contact-form")?.dataset.contactReady === "true");
     check(await page.locator(".guide-summary").count() === 0, `${tag}: a reload ends the answers, nothing was stored`);
@@ -312,7 +338,8 @@ const sequences = {
     check(!/sentinel|unsure/i.test(stored), `${tag}: nothing in storage, cookies or the address`);
   },
   async "answers with a message near the limit"(page, tag) {
-    await pick(page, "other", "details");
+    await website(page);
+    await pick(page, "skip", "details");
     await person(page);
     await page.fill('textarea[name="message"]', "k".repeat(4_980));
     await page.click('button[type="submit"]');
@@ -324,29 +351,32 @@ const sequences = {
   async "a failed request keeps the answers and can be copied"(page, tag) {
     if (!sendsEnquiries) return;
     page.failNext = true;
-    await pick(page, "other", "details");
+    await website(page);
+    await pick(page, "skip", "details");
     await person(page);
     await page.click('button[type="submit"]');
     await page.waitForSelector(".contact-fallback");
-    check((await rows(page)).length === 1 && await page.inputValue('input[name="name"]') === "Testperson", `${tag}: answers and details kept`);
+    check((await rows(page)).length === 5 && await page.inputValue('input[name="name"]') === "Testperson", `${tag}: answers and details kept`);
     const payload = await send(page);
-    check(page.received.length === 2 && payload.message.endsWith("Gäller: Något annat"), `${tag}: sending again works`);
+    check(page.received.length === 2 && payload.message.endsWith("Start: Jag är flexibel"), `${tag}: sending again works`);
   },
   async "an answer changed while sending"(page, tag) {
     if (!sendsEnquiries) return;
     page.hold = true;
-    await pick(page, "other", "details");
+    await pick(page, "website", "site");
+    await skip(page);
+    await at(page, "details");
     await person(page);
     await page.click('button[type="submit"]');
     await page.waitForFunction(() => document.querySelector('button[type="submit"]').disabled);
     await page.locator(".guide-summary button").first().click();
-    await pick(page, "digital", "goal");
+    await pick(page, "digital", "solution");
     while (!page.release.length) await page.waitForTimeout(20);
     page.release.shift()();
     await page.waitForTimeout(200);
     await skip(page);
     check((await page.locator(".form-note-success").innerText()).includes("har inte skickats"), `${tag}: says the change was not sent`);
-    check(page.received.length === 1 && page.received[0].message.endsWith("Något annat") && (await rows(page)).join() === "Gäller: En digital lösning", `${tag}: one request, the new answer kept`);
+    check(page.received.length === 1 && page.received[0].message.endsWith("Gäller: En hemsida") && (await rows(page)).join() === "Gäller: System, verktyg eller automatiseringar", `${tag}: one request, the new answer kept`);
   },
 };
 
@@ -370,7 +400,7 @@ const linked = {
     await page.locator('a[href="/kontakt?paket=webbpaket"]').first().click();
     await page.waitForURL("**/kontakt?paket=webbpaket");
     await at(page, "details");
-    check((await rows(page)).join("|") === "Hemsida idag: Nej|Främsta mål: Nå fler kunder|Grafisk profil: Delvis|Start: Inom några månader", `${tag}: the answers that still apply come along`);
+    check((await rows(page)).join("|") === "Hemsida idag: Nej|Främsta mål: Nå fler kunder|Grafisk profil: Delvis|Start: Jag är flexibel", `${tag}: the answers that still apply come along`);
   }],
   "Planner link asks nothing again": [PLANNER, async (page, tag) => {
     check(await step(page) === "details" && await page.locator(".guide-back:visible").count() === 0, `${tag}: straight to the contact details`);
@@ -432,6 +462,10 @@ async function layout(browser, engine, { width, height, theme, lang }) {
     }
   };
   await inspect("type");
+  await pick(page, "digital", "solution");
+  await inspect("solution");
+  await back(page);
+  await at(page, "type");
   await pick(page, "website", "site");
   await pick(page, "yes");
   await inspect("site");

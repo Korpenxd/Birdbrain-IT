@@ -24,11 +24,11 @@ function* paths(context, answers = {}, step = resumeStep(answers, context), visi
 
 test("every branch reaches the contact details within the intended number of screens", () => {
   const all = [...paths(plain)];
-  // website 3·4·3·3·3, digital 4·3·3, other 1
-  assert.equal(all.length, 324 + 36 + 1);
+  // website 3·4·3·3·3, digital 4·4·3·3
+  assert.equal(all.length, 324 + 144);
   for (const { answers, visited } of all) {
     assert.deepEqual(visited, [...questionSteps(answers, plain)]);
-    assert.equal(visited.length, { website: 6, digital: 4, other: 1 }[answers.type]);
+    assert.equal(visited.length, { website: 6, digital: 5 }[answers.type]);
     for (const locale of ["sv", "en"]) {
       const message = enquiryMessage(answers, plain, "", locale);
       assert.ok(message.length >= 10 && message.length < 600, message);
@@ -58,8 +58,9 @@ test("changing an earlier answer removes only what it made irrelevant", () => {
 
   const digital = answerQuestion(answers, "type", "digital", plain);
   assert.deepEqual(digital, { type: "digital", start: "soon", budget: "yes", budgetAmount: "25000" });
-  assert.equal(nextStep(digital, "type", plain), "goal", "only the new question is asked");
-  assert.deepEqual(answerQuestion(answers, "type", "other", plain), { type: "other" });
+  assert.equal(nextStep(digital, "type", plain), "solution", "the new questions are asked");
+  assert.equal(nextStep({ ...digital, solution: "tool" }, "solution", plain), "goal");
+  assert.equal(answerQuestion({ ...digital, solution: "tool" }, "type", "website", plain).solution, undefined);
   // "Not sure" is an answer to both versions of the question.
   assert.equal(answerQuestion({ ...answers, goal: "unsure" }, "type", "digital", plain).goal, "unsure");
 });
@@ -139,12 +140,20 @@ test("skipping keeps the answers, and back from the details returns to the skipp
   const skipped = run([navigate(), ...pick("type", "digital"), { type: "guide-skip" }]);
   assert.equal(skipped.guide.step, "details");
   assert.deepEqual(skipped.guide.answers, { type: "digital" });
-  assert.equal(run([{ type: "guide-back" }], skipped).guide.step, "goal");
-  assert.equal(previousStep({ type: "other" }, "details", plain), "type");
+  assert.equal(run([{ type: "guide-back" }], skipped).guide.step, "solution");
+  assert.equal(previousStep({}, "details", plain), "type");
+});
+
+test("skipping in the first question replaces an earlier choice", () => {
+  const chosen = run([navigate(), ...pick("type", "website"), ...pick("site", "no"), { type: "guide-edit", step: "type" }]);
+  const skipped = run([{ type: "guide-skip" }], chosen);
+  assert.deepEqual(skipped.guide, { step: "details", answers: {}, editing: false });
+  assert.equal(skipped.revision, chosen.revision + 1);
+  assert.equal(enquiryMessage(skipped.guide.answers, plain, "Hej!", "sv"), "Hej!", "the enquiry is only the visitor's own words");
 });
 
 test("changing one answer from the summary returns to it, unless the kind of enquiry changed", () => {
-  const done = run([navigate(), ...pick("type", "digital"), ...pick("goal", "time"), { type: "guide-skip" }]);
+  const done = run([navigate(), ...pick("type", "digital"), ...pick("solution", "system"), ...pick("goal", "time"), { type: "guide-skip" }]);
   const edited = run([{ type: "guide-edit", step: "goal" }, ...pick("goal", "overview")], done);
   assert.equal(edited.guide.step, "details");
   assert.equal(edited.guide.answers.goal, "overview");
@@ -154,7 +163,7 @@ test("changing one answer from the summary returns to it, unless the kind of enq
 });
 
 test("the browser can show an earlier step; a question no longer asked gives the starting point instead", () => {
-  const state = run([navigate(), ...pick("type", "digital"), ...pick("goal", "time")]);
+  const state = run([navigate(), ...pick("type", "digital"), ...pick("solution", "system"), ...pick("goal", "time")]);
   const shown = run([{ type: "guide-show", step: "type" }], state);
   assert.equal(shown.guide.step, "type");
   assert.equal(shown.guide.answers, state.guide.answers, "nothing is reset");
@@ -166,7 +175,7 @@ test("the browser can show an earlier step; a question no longer asked gives the
 });
 
 test("a failure while another step is shown returns to the contact details", () => {
-  const sending = run([navigate(), ...pick("type", "other"), { type: "submit-start", id: 4, revision: 1 }, { type: "guide-back" }]);
+  const sending = run([navigate(), { type: "guide-skip" }, { type: "submit-start", id: 4, revision: 0 }, { type: "guide-back" }]);
   assert.equal(sending.guide.step, "type");
   assert.equal(run([{ type: "submit-failed", id: 4 }], sending).guide.step, "details");
 });
@@ -179,19 +188,19 @@ test("a new enquiry under a package link starts at the contact details again", (
 
 test("answers never touch the message, the import or its history", () => {
   const imported = run([navigate(PLANNER)]);
-  const answered = run([{ type: "guide-edit", step: "type" }, ...pick("type", "digital"), ...pick("goal", "time")], imported);
+  const answered = run([{ type: "guide-edit", step: "type" }, ...pick("type", "digital"), ...pick("solution", "system"), ...pick("goal", "time")], imported);
   for (const key of ["draft", "owner", "imported", "handled", "pending", "selection", "fields"]) assert.equal(answered[key], imported[key], key);
   // An untouched import still follows the address.
   assert.equal(run([navigate(AUDIT)], answered).imported.included[0], "audit");
 });
 
 test("answers survive navigation, and a package link hides the ones it already gives", () => {
-  let state = run([navigate(), ...pick("type", "digital"), ...pick("goal", "time")]);
+  let state = run([navigate(), ...pick("type", "digital"), ...pick("solution", "system"), ...pick("goal", "time")]);
   state = run([navigate("paket=webbpaket")], state);
   assert.equal(state.guide.step, "details");
   assert.deepEqual(answerRows(state.guide.answers, pack, "sv"), [], "a goal for a digital solution is not a goal for the package");
   state = run([navigate()], state);
-  assert.deepEqual(state.guide.answers, { type: "digital", goal: "time" }, "back on the ordinary page they return");
+  assert.deepEqual(state.guide.answers, { type: "digital", solution: "system", goal: "time" }, "back on the ordinary page they return");
   assert.equal(state.guide.step, "start");
   state = run([navigate("lang=en")], state);
   assert.equal(state.guide.step, resumeStep(state.guide.answers, plain), "a language link keeps the step");
@@ -206,11 +215,11 @@ test("an address change never hides the outcome of sending", () => {
   const later = run([{ type: "submit-succeeded", id: 3 }, navigate()], sending);
   assert.equal(later.guide.step, "type");
   assert.equal(later.outcome, "sent", "the confirmation follows to the questions");
-  for (const action of [{ type: "guide-skip" }, { type: "guide-answer", step: "type", option: "other" }]) assert.equal(run([action], later).outcome, null, "and ends with the next enquiry");
+  for (const action of [{ type: "guide-skip" }, { type: "guide-answer", step: "type", option: "digital" }]) assert.equal(run([action], later).outcome, null, "and ends with the next enquiry");
 });
 
 test("an answer changed after sending counts as a change, and a sent enquiry ends its answers", () => {
-  const ready = run([navigate(), ...pick("type", "other"), { type: "edit-field", field: "name", value: "Test" }]);
+  const ready = run([navigate(), { type: "guide-skip" }, { type: "edit-field", field: "name", value: "Test" }]);
   const sending = run([{ type: "submit-start", id: 7, revision: ready.revision }], ready);
   const changed = run([{ type: "guide-answer", step: "type", option: "digital" }, { type: "submit-succeeded", id: 7 }], sending);
   assert.equal(changed.outcome, "sent-earlier-version");
