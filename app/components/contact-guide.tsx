@@ -1,8 +1,8 @@
 "use client";
 
-import { type Dispatch, type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { type Dispatch, type KeyboardEvent, type MouseEvent, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppWindow, ArrowLeft, Check, Clock, Compass, LayoutDashboard, MessageCircle, Sparkles, Users, Workflow } from "lucide-react";
-import { BUDGET_DIGITS, SITE_URL_LIMIT, answerRows, extraField, guideQuestion, previousStep, questionSteps, type GuideTextField, type QuestionId } from "../lib/contact-guide";
+import { BUDGET_DIGITS, SITE_URL_LIMIT, answerRows, extraField, guideQuestion, previousStep, questionSteps, type GuideStep, type GuideTextField, type QuestionId } from "../lib/contact-guide";
 import { guideContext, type ContactAction, type ContactState } from "../lib/contact-state";
 import type { WebsitePackageId } from "../lib/packages";
 
@@ -41,6 +41,109 @@ export function useStepFocus(step: string) {
     if (top < 0 || top > window.innerHeight * 0.3) form?.scrollIntoView({ block: "start" });
   }, [step]);
   return { headingRef, movedRef };
+}
+
+type StepEntry = { step: GuideStep; from: GuideStep | null };
+const ENTRY = "birdbrainGuide";
+
+function currentEntry(): StepEntry | null {
+  const entry = (window.history.state as Record<string, unknown> | null)?.[ENTRY] as StepEntry | undefined;
+  return entry && typeof entry.step === "string" ? entry : null;
+}
+
+function writeEntry(how: "pushState" | "replaceState", entry: StepEntry) {
+  // No address: it stays the same, and the router keeps its own part of the state.
+  window.history[how]({ [ENTRY]: entry }, "");
+}
+
+/** WebKit drops a history.back() made while the router still handles the previous one, so later ones wait. */
+const SETTLE = 120;
+
+/**
+ * Gives every step its own place in the browser's history, so Back on a phone
+ * or in the browser goes to the previous question instead of leaving the page.
+ * The contact state decides which step is shown; this only follows it, and the
+ * right step is on screen before any entry is tidied up. An entry holds the
+ * name of a step, never an answer.
+ */
+export function useStepHistory({ step, search, resolve, onShow }: {
+  step: GuideStep;
+  /** The address the form reflects, or null before the first one. */
+  search: string | null;
+  /** The step to show for an entry: itself, or another when that question is no longer asked. */
+  resolve: (step: GuideStep) => GuideStep;
+  onShow: (step: GuideStep) => void;
+}) {
+  // What is on screen, and for which address.
+  const shownRef = useRef<{ step: GuideStep; search: string } | null>(null);
+  const poppedRef = useRef(false);
+  // A history.back() of our own is on its way.
+  const movingRef = useRef(false);
+  const timerRef = useRef<number | undefined>(undefined);
+
+  /** Goes back one entry. If the browser drops it, the current entry is renamed to the step on screen instead. */
+  const moveBack = useCallback((wait: number) => {
+    movingRef.current = true;
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      window.history.back();
+      timerRef.current = window.setTimeout(() => {
+        if (!movingRef.current) return;
+        movingRef.current = false;
+        const shown = shownRef.current;
+        if (shown && currentEntry()?.step !== shown.step) writeEntry("replaceState", { step: shown.step, from: null });
+      }, 600);
+    }, wait);
+  }, []);
+
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
+  useEffect(() => {
+    if (search === null) return;
+    const shown = shownRef.current;
+    shownRef.current = { step, search };
+    const entry = currentEntry();
+    if (!shown || shown.search !== search || poppedRef.current) {
+      // Arrived here, or the browser moved here: name the entry, add none.
+      poppedRef.current = false;
+      if (!movingRef.current && entry?.step !== step) writeEntry("replaceState", { step, from: entry && entry.from !== step ? entry.from : null });
+      return;
+    }
+    if (shown.step === step || movingRef.current) return;
+    if (entry?.from === step) return moveBack(0);
+    if (entry?.step !== shown.step) writeEntry("replaceState", { step: shown.step, from: null });
+    writeEntry("pushState", { step, from: shown.step });
+  }, [step, search, moveBack]);
+
+  // Before paint, so it always answers for the state on screen.
+  useLayoutEffect(() => {
+    function onPopState() {
+      const shown = shownRef.current;
+      const moving = movingRef.current;
+      movingRef.current = false;
+      window.clearTimeout(timerRef.current);
+      // Another address is applied by the form itself.
+      if (!shown || new URLSearchParams(window.location.search).toString() !== shown.search) return;
+      const entry = currentEntry();
+      if (!entry) return;
+      const target = resolve(entry.step);
+      if (moving) {
+        if (entry.step === shown.step) return;
+        // The visitor was quicker than the browser, or the entry is a question no longer asked: go on to the step on screen.
+        if (entry.from === shown.step || (target !== entry.step && entry.from !== null)) moveBack(SETTLE);
+        else writeEntry("pushState", { step: shown.step, from: entry.step });
+        return;
+      }
+      if (target !== shown.step) {
+        poppedRef.current = true;
+        onShow(target);
+      }
+      // As after sending: pass the questions that are gone, so they do not cost further presses.
+      if (target !== entry.step && entry.from !== null) moveBack(SETTLE);
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  });
 }
 
 /** Progress and the way straight to the contact details. */

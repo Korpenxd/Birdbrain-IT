@@ -23,9 +23,9 @@ import {
   useState,
 } from "react";
 import { getPageRavenNetwork } from "./raven-networks";
-import { GuideBack, GuideQuestionStep, GuideSummary, GuideTop, useStepFocus } from "./contact-guide";
+import { GuideBack, GuideQuestionStep, GuideSummary, GuideTop, useStepFocus, useStepHistory } from "./contact-guide";
 import { answerRows, enquiryMessage, messageOverflow, messagePrompt, previousStep } from "../lib/contact-guide";
-import { contactReducer, guideContext, handoffNotice, initialContactState, type ContactAction, type ContactState, type HandoffNotice } from "../lib/contact-state";
+import { contactReducer, guideContext, handoffNotice, initialContactState, shownStep, type ContactAction, type ContactState, type HandoffNotice } from "../lib/contact-state";
 import { authorisedCompanyAttribution, BRAND, LEGAL_ENTITY } from "../lib/company";
 import { CAPABILITIES, EVALUATION, EVALUATION_TEXT } from "../lib/release-profile";
 import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
@@ -1059,6 +1059,15 @@ export function ContactForm() {
   // After a sent enquiry the emptied form gives way to the confirmation, unless a new link waits to be added.
   const finished = onDetails && contact.outcome === "sent" && contact.owner === "empty" && !contact.pending && !contact.limitation;
   const { headingRef, movedRef } = useStepFocus(finished ? "sent" : guide.step);
+  useStepHistory({
+    step: guide.step,
+    search: contact.search,
+    resolve: (step) => shownStep(contact, step),
+    onShow: (step) => {
+      movedRef.current = true;
+      dispatch({ type: "guide-show", step });
+    },
+  });
   const reflectedRef = useRef<{ state: ContactState<WebsitePackageId>; pathname: string } | null>(null);
 
   const [invalidFields, setInvalidFields] = useState<ContactField[]>([]);
@@ -1218,7 +1227,8 @@ export function ContactForm() {
           <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
       )}
-      {!finished && (
+      {/* Visitors who start at the contact details, from a package or a handoff, have no questions to count. */}
+      {!finished && (!onDetails || answered || !(selectedPackageId || contact.integration)) && (
         <GuideTop
           contact={contact}
           sv={sv}
@@ -1390,8 +1400,8 @@ export function ContactForm() {
       )}
 
       <div className="guide-nav">
-      {/* A handoff already describes the enquiry, so its visitors are not sent back into the questions. */}
-      {(answered || !contact.integration) && previousStep(guide.answers, "details", context) && (
+      {/* A package or a handoff already describes the enquiry, so its visitors are not sent into the questions. */}
+      {(answered || !(selectedPackageId || contact.integration)) && previousStep(guide.answers, "details", context) && (
         <GuideBack sv={sv} onBack={() => { movedRef.current = true; dispatch({ type: "guide-back" }); }} />
       )}
       <button

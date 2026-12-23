@@ -132,6 +132,114 @@ const sequences = {
     await pick(page, "overview", "details");
     check((await rows(page)).join("|") === "Gäller: En digital lösning|Främsta mål: Få bättre överblick|Start: Inom några månader|Budget: Jag vill ha en rekommendation", `${tag}: irrelevant answers are gone, the others kept`);
   },
+  async "the browser's back button goes through the questions"(page, tag) {
+    await website(page);
+    await pick(page, "yes");
+    await page.fill(".guide-extra input", "30000");
+    await next(page);
+    await at(page, "details");
+    await person(page);
+    await page.fill('textarea[name="message"]', "Min text.");
+    for (const expected of ["budget", "start", "brand", "goal", "site", "type"]) {
+      await page.goBack();
+      await at(page, expected);
+      check(new URL(page.url()).pathname === "/kontakt" && await page.locator('[aria-pressed="true"].guide-option').count() === 1, `${tag}: back to "${expected}", its answer still chosen`);
+    }
+    for (const expected of ["site", "goal", "brand", "start", "budget", "details"]) {
+      await page.goForward();
+      await at(page, expected);
+    }
+    check((await rows(page)).length === 6 && await page.inputValue('textarea[name="message"]') === "Min text." && await page.inputValue('input[name="name"]') === "Testperson", `${tag}: forward again, and everything is still there`);
+    const payload = await send(page);
+    if (sendsEnquiries) check(page.received.length === 1 && payload.message.includes("cirka 30 000 kr") && payload.message.endsWith("Min text."), `${tag}: sends normally afterwards`);
+  },
+  async "back from the first question leaves, and returning keeps everything"(page, tag) {
+    await page.locator('header a[href="/arbete"]').first().click();
+    await page.waitForURL("**/arbete");
+    await page.locator('header a[href="/kontakt"]').first().click();
+    await page.waitForURL("**/kontakt");
+    await at(page, "type");
+    await pick(page, "digital", "goal");
+    await pick(page, "time", "start");
+    await page.goBack();
+    await at(page, "goal");
+    await page.goBack();
+    await at(page, "type");
+    await page.goBack();
+    await page.waitForURL("**/arbete");
+    check(true, `${tag}: three presses back from the third question`);
+    await page.goForward();
+    await page.waitForURL("**/kontakt");
+    await at(page, "type");
+    check(await page.getAttribute('[data-option="digital"]', "aria-pressed") === "true", `${tag}: the answers are kept`);
+    await next(page);
+    await at(page, "start");
+    check(true, `${tag}: Continue goes to the first question not answered`);
+  },
+  async "leaving from the middle and coming back"(page, tag) {
+    await website(page);
+    await page.locator('header a[href="/arbete"]').first().click();
+    await page.waitForURL("**/arbete");
+    await page.goBack();
+    await page.waitForURL("**/kontakt");
+    await at(page, "budget");
+    await page.goBack();
+    await at(page, "start");
+    check(await page.getAttribute('[data-option="months"]', "aria-pressed") === "true", `${tag}: same question, and back continues from there`);
+  },
+  async "the page's own Back and the browser's agree"(page, tag) {
+    await website(page);
+    const length = await page.evaluate(() => history.length);
+    await back(page);
+    await at(page, "start");
+    await page.waitForTimeout(150);
+    await page.goBack();
+    await at(page, "brand");
+    check(true, `${tag}: one press each, no repeated question`);
+    await pick(page, "no", "budget");
+    await pick(page, "advice", "details");
+    await page.locator(".guide-summary button").nth(1).click();
+    await at(page, "site");
+    await pick(page, "building", "details");
+    await page.waitForTimeout(150);
+    await page.goBack();
+    await at(page, "budget");
+    check(await page.evaluate(() => history.length) <= length + 2, `${tag}: changing an answer leaves no extra steps behind`);
+  },
+  async "quick presses on Back"(page, tag) {
+    await website(page);
+    await page.evaluate(async () => {
+      for (let i = 0; i < 3; i += 1) {
+        document.querySelector("[data-guide-step] .guide-back").click();
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    });
+    await at(page, "goal");
+    await page.waitForTimeout(400);
+    check(await step(page) === "goal", `${tag}: three presses, three questions back`);
+    await page.goBack();
+    await at(page, "site");
+    check(true, `${tag}: the browser's history has caught up`);
+  },
+  async "back after sending"(page, tag) {
+    await pick(page, "digital", "goal");
+    await pick(page, "time", "start");
+    await pick(page, "soon", "budget");
+    await pick(page, "skip", "details");
+    await person(page);
+    await send(page);
+    await at(page, "sent");
+    await page.goBack();
+    await at(page, "type");
+    check(await page.locator(".form-note-success").isVisible() && await page.locator('[aria-pressed="true"].guide-option').count() === 0, `${tag}: one press to a fresh start, the confirmation still shown`);
+    // Leftover entries are passed in the background; a new enquiry works from here either way.
+    await page.waitForTimeout(1_000);
+    check(await step(page) === "type", `${tag}: stays there`);
+    await pick(page, "other", "details");
+    await page.goBack();
+    await at(page, "type");
+    check(page.received.length === (sendsEnquiries ? 1 : 0), `${tag}: back works in the next enquiry, and nothing is sent again`);
+  },
   async "keyboard only"(page, tag) {
     await page.locator('[data-option="website"]').focus();
     await page.keyboard.press("Tab");
@@ -243,16 +351,26 @@ const sequences = {
 };
 
 const linked = {
-  "package link asks four questions": ["?paket=webbpaket-plus", async (page, tag) => {
-    check(await step(page) === "site" && (await page.locator(".guide-count").innerText()) === "Fråga 1 av 4", `${tag}: starts after what the package tells`);
+  "package link goes straight to the form": ["?paket=webbpaket-plus", async (page, tag) => {
+    check(await step(page) === "details" && await page.locator('input[name="name"]').isVisible(), `${tag}: no questions first`);
     check(await page.locator(".contact-package-selection").isVisible(), `${tag}: the package is shown`);
-    await pick(page, "building", "goal");
-    await pick(page, "brand", "brand");
-    await pick(page, "no", "start");
-    await pick(page, "soon", "details");
+    check(await page.locator(".guide-top, .guide-back:visible").count() === 0, `${tag}: no progress, and no way into the questions`);
     await person(page);
+    await page.fill('textarea[name="message"]', "Hej, jag vill ha paketet.");
     const payload = await send(page);
-    if (sendsEnquiries) check(payload.packageId === "webbpaket-plus" && !/Gäller|Budget/.test(payload.message), `${tag}: the package travels as the selection, not as an answer`);
+    if (sendsEnquiries) check(payload.packageId === "webbpaket-plus" && payload.message === "Hej, jag vill ha paketet.", `${tag}: the package and the message exactly as written`);
+    await page.locator(".contact-handoff-add").click();
+    await page.locator('input[name="name"]').waitFor();
+    check(await step(page) === "details", `${tag}: a new message also starts at the form`);
+  }],
+  "answers, then a package": ["", async (page, tag) => {
+    await website(page);
+    await page.locator('header a[href="/paket"]').first().click();
+    await page.waitForURL("**/paket");
+    await page.locator('a[href="/kontakt?paket=webbpaket"]').first().click();
+    await page.waitForURL("**/kontakt?paket=webbpaket");
+    await at(page, "details");
+    check((await rows(page)).join("|") === "Hemsida idag: Nej|Främsta mål: Nå fler kunder|Grafisk profil: Delvis|Start: Inom några månader", `${tag}: the answers that still apply come along`);
   }],
   "Planner link asks nothing again": [PLANNER, async (page, tag) => {
     check(await step(page) === "details" && await page.locator(".guide-back:visible").count() === 0, `${tag}: straight to the contact details`);

@@ -38,7 +38,7 @@ test("every branch reaches the contact details within the intended number of scr
   }
 });
 
-test("a chosen package answers the first question and the budget", () => {
+test("with a chosen package, the first question and the budget are never part of the answers", () => {
   const all = [...paths(pack)];
   assert.equal(all.length, 3 * 4 * 3 * 3);
   assert.deepEqual(all[0].visited, ["site", "goal", "brand", "start"]);
@@ -115,9 +115,9 @@ test("every question, answer and prompt exists in both languages", () => {
 
 // In the contact state ------------------------------------------------------
 
-test("arrival: questions on the ordinary page and for a package, contact details for a handoff or restored text", () => {
+test("arrival: questions on the ordinary page, contact details for a package, a handoff or restored text", () => {
   assert.equal(run([navigate()]).guide.step, "type");
-  assert.equal(run([navigate("paket=webbpaket")]).guide.step, "site");
+  assert.equal(run([navigate("paket=webbpaket")]).guide.step, "details");
   for (const search of [PLANNER, AUDIT, `${AUDIT}&${PLANNER}`, "paket=okant", "paket=webbpaket&lang=sv"]) assert.equal(run([navigate(search)]).guide.step, "details", search);
   assert.equal(run([{ ...navigate(), restoredDraft: "Text jag skrev" }]).guide.step, "details");
 });
@@ -153,6 +153,30 @@ test("changing one answer from the summary returns to it, unless the kind of enq
   assert.equal(run([{ type: "guide-edit", step: "brand" }], done), done, "a question that is not asked cannot be edited");
 });
 
+test("the browser can show an earlier step; a question no longer asked gives the starting point instead", () => {
+  const state = run([navigate(), ...pick("type", "digital"), ...pick("goal", "time")]);
+  const shown = run([{ type: "guide-show", step: "type" }], state);
+  assert.equal(shown.guide.step, "type");
+  assert.equal(shown.guide.answers, state.guide.answers, "nothing is reset");
+  assert.equal(shown.revision, state.revision);
+  assert.equal(run([{ type: "guide-show", step: "brand" }], state), state);
+  const details = run([{ type: "guide-show", step: "details" }], state);
+  assert.equal(details.guide.step, "details");
+  assert.equal(run([{ type: "guide-show", step: "brand" }], details).guide.step, "start");
+});
+
+test("a failure while another step is shown returns to the contact details", () => {
+  const sending = run([navigate(), ...pick("type", "other"), { type: "submit-start", id: 4, revision: 1 }, { type: "guide-back" }]);
+  assert.equal(sending.guide.step, "type");
+  assert.equal(run([{ type: "submit-failed", id: 4 }], sending).guide.step, "details");
+});
+
+test("a new enquiry under a package link starts at the contact details again", () => {
+  const sent = run([navigate("paket=webbpaket"), { type: "submit-start", id: 5, revision: 0 }, { type: "submit-succeeded", id: 5 }, { type: "new-enquiry" }]);
+  assert.equal(sent.guide.step, "details");
+  assert.equal(sent.outcome, null);
+});
+
 test("answers never touch the message, the import or its history", () => {
   const imported = run([navigate(PLANNER)]);
   const answered = run([{ type: "guide-edit", step: "type" }, ...pick("type", "digital"), ...pick("goal", "time")], imported);
@@ -164,16 +188,17 @@ test("answers never touch the message, the import or its history", () => {
 test("answers survive navigation, and a package link hides the ones it already gives", () => {
   let state = run([navigate(), ...pick("type", "digital"), ...pick("goal", "time")]);
   state = run([navigate("paket=webbpaket")], state);
-  assert.equal(state.guide.step, "site");
+  assert.equal(state.guide.step, "details");
   assert.deepEqual(answerRows(state.guide.answers, pack, "sv"), [], "a goal for a digital solution is not a goal for the package");
-  state = run([...pick("site", "no"), navigate()], state);
-  assert.equal(state.guide.answers.type, "digital");
+  state = run([navigate()], state);
+  assert.deepEqual(state.guide.answers, { type: "digital", goal: "time" }, "back on the ordinary page they return");
+  assert.equal(state.guide.step, "start");
   state = run([navigate("lang=en")], state);
   assert.equal(state.guide.step, resumeStep(state.guide.answers, plain), "a language link keeps the step");
 });
 
 test("an address change never hides the outcome of sending", () => {
-  const other = run([navigate("paket=webbpaket"), ...pick("site", "no"), { type: "guide-skip" }]);
+  const other = run([navigate("paket=webbpaket")]);
   const sending = run([{ type: "submit-start", id: 3, revision: other.revision }], other);
   assert.equal(run([navigate()], sending).guide.step, "details", "in flight");
   assert.equal(run([{ type: "submit-failed", id: 3 }, navigate()], sending).guide.step, "details", "failed");

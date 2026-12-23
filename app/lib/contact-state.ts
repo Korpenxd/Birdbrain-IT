@@ -87,6 +87,8 @@ export type ContactAction<Id extends string = string> =
   /** Continue from an answered question. Ignored if another step is shown by then. */
   | { type: "guide-next"; from: QuestionId }
   | { type: "guide-back" }
+  /** The browser went back or forward to a step. If that is no longer asked, the enquiry's own starting point is shown. */
+  | { type: "guide-show"; step: GuideStep }
   /** Straight to the contact details, keeping every answer. */
   | { type: "guide-skip" }
   /** Change one answer from the summary, then return to it. */
@@ -135,25 +137,39 @@ export function contactReducer<Id extends string>(state: ContactState<Id>, actio
   return changed ? { ...next, revision: state.revision + 1 } : next;
 }
 
+/** Whether a step can be shown now: always the contact details, otherwise only a question that is asked. */
+function canShowStep(state: ContactState, step: GuideStep) {
+  return step === "details" || questionSteps(state.guide.answers, guideContext(state)).includes(step);
+}
+
+/** A chosen package says what the enquiry is about, so its visitors start at the contact details. */
+function startStep(state: ContactState): GuideStep {
+  return state.selection ? "details" : resumeStep(state.guide.answers, guideContext(state));
+}
+
+/** The step the browser gets when it goes back or forward to `step`. */
+export function shownStep(state: ContactState, step: GuideStep): GuideStep {
+  return canShowStep(state, step) ? step : startStep(state);
+}
+
 function linkKind(state: ContactState) {
   return state.integration ? "handoff" : state.selection ? "package" : "none";
 }
 
 /**
- * The step to show once an address is applied. A message to review, or a
- * handoff that already says what the visitor needs, goes straight to the
- * contact details. Otherwise the step is kept while the kind of link is the
+ * The step to show once an address is applied. A message to review, a chosen
+ * package, or a handoff that already says what the visitor needs, goes
+ * straight to the contact details. Otherwise the step is kept while the kind of link is the
  * same, and the questions resume where they were left when it is not.
  */
 function arrive<Id extends string>(previous: ContactState<Id>, next: ContactState<Id>): ContactState<Id> {
   const { guide } = next;
-  const context = guideContext(next);
   const sameKind = previous.search !== null && linkKind(previous) === linkKind(next) && previous.currentKey === next.currentKey;
-  if (sameKind && (guide.step === "details" || questionSteps(guide.answers, context).includes(guide.step))) return next;
+  if (sameKind && canShowStep(next, guide.step)) return next;
   // Whoever is sending, or has to send again, stays where the outcome is shown.
   const unfinished = next.request !== null || (next.outcome !== null && next.outcome !== "sent");
   const described = unfinished || next.integration !== null || next.pending !== null || next.limitation !== null || next.draft !== "";
-  return { ...next, guide: { ...guide, step: described ? "details" : resumeStep(guide.answers, context), editing: false } };
+  return { ...next, guide: { ...guide, step: described ? "details" : startStep(next), editing: false } };
 }
 
 function step<Id extends string>(state: ContactState<Id>, action: ContactAction<Id>): ContactState<Id> {
@@ -181,6 +197,10 @@ function step<Id extends string>(state: ContactState<Id>, action: ContactAction<
       const back = guide.editing ? "details" : previousStep(guide.answers, guide.step, guideContext(state));
       return back ? { ...state, guide: { ...guide, step: back, editing: false } } : state;
     }
+    case "guide-show": {
+      const shown = shownStep(state, action.step);
+      return shown === guide.step ? state : { ...state, guide: { ...guide, step: shown, editing: false } };
+    }
     case "guide-skip":
       return { ...state, outcome, guide: { ...guide, step: "details", editing: false } };
     case "guide-edit":
@@ -188,7 +208,7 @@ function step<Id extends string>(state: ContactState<Id>, action: ContactAction<
       return { ...state, guide: { ...guide, step: action.step, editing: true } };
     case "new-enquiry":
       if (state.request || state.outcome !== "sent") return state;
-      return { ...state, outcome: null, guide: { ...guide, step: resumeStep(guide.answers, guideContext(state)), editing: false } };
+      return { ...state, outcome: null, guide: { ...guide, step: startStep(state), editing: false } };
     default:
       return stepForm(state, action);
   }
@@ -283,7 +303,8 @@ function stepForm<Id extends string>(state: ContactState<Id>, action: FormAction
     }
     case "submit-failed":
       if (state.request?.id !== action.id) return state;
-      return { ...state, request: null, completedRequestId: action.id, outcome: "failed" };
+      // Shown beside the button that sends again, wherever the visitor has gone meanwhile.
+      return { ...state, request: null, completedRequestId: action.id, outcome: "failed", guide: { ...state.guide, step: "details", editing: false } };
   }
 }
 
