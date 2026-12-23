@@ -32,6 +32,27 @@ const contactPreview: Plugin = {
   },
 };
 
+/**
+ * Brave on iPhone injects its own reader-mode script (`window.__firefox__`), which
+ * can fail and make the dev error box cover the page. Ignore only that script's
+ * errors; everything from the site itself is still shown. Preview only.
+ */
+const ignoreBraveReaderErrors: Plugin = {
+  name: "birdbrain-ignore-brave-reader-errors",
+  apply: "serve",
+  transform(code, id) {
+    if (!/vinext\/dist\/client\/dev-error-overlay\.js/.test(id.replaceAll("\\", "/"))) return;
+    // Registered before the overlay's own listener, so it can stop the event first.
+    return {
+      code: `${code}
+if (typeof window !== "undefined") window.addEventListener("error", (event) => {
+  if (String(event.message).includes("window.__firefox__")) event.stopImmediatePropagation();
+}, true);`,
+      map: null,
+    };
+  },
+};
+
 // macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
 const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === "seatbelt";
 
@@ -84,7 +105,7 @@ export default defineConfig(async () => {
       },
     },
     plugins: [
-      ...(process.env.CONTACT_PREVIEW === "1" ? [contactPreview] : []),
+      ...(process.env.CONTACT_PREVIEW === "1" ? [contactPreview, ignoreBraveReaderErrors] : []),
       vinext(),
       sites(),
       cloudflare({
