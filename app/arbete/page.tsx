@@ -1,7 +1,10 @@
 "use client";
 
 import { CtaStrip, ProjectCard, Raven, useLanguage } from "../components/site-shell";
+import { arrangeProjects } from "../lib/project-layout";
 import { projects } from "../lib/projects";
+
+const places = arrangeProjects(projects.length);
 
 export default function WorkPage() {
   const { lang } = useLanguage();
@@ -13,8 +16,8 @@ export default function WorkPage() {
           <h1>{sv ? "Projekt jag är stolt över" : "Projects I’m proud of"}</h1>
           <p>
             {sv
-              ? "Två webbplatser för fotografer och en webbapp för analys. Jag har gjort både design och utveckling."
-              : "Two photography websites and one analytics web app. I did both the design and the development."}
+              ? "Webbplatser, verktyg och appar som jag har designat och utvecklat, från första skiss till färdig kod."
+              : "Websites, tools and apps that I have designed and developed, from the first sketch to the finished code."}
           </p>
         </div>
         <Raven
@@ -27,18 +30,21 @@ export default function WorkPage() {
       </section>
 
       <section className="project-list" aria-labelledby="work-list-title">
-        <h2 className="visually-hidden" id="work-list-title">{sv ? "Utvalda webbprojekt" : "Selected web projects"}</h2>
-        {projects.map((project, index) => (
-          <div id={project.id} key={project.id}>
-            <ProjectCard
-              project={project}
-              description={project.teaser.index}
-              layout="feature"
-              priority={index === 0}
-              showStack
-            />
-          </div>
-        ))}
+        <h2 className="visually-hidden" id="work-list-title">{sv ? "Utvalda projekt" : "Selected projects"}</h2>
+        {projects.map((project, index) => {
+          const { layout, place } = places[index];
+          return (
+            <div id={project.id} key={project.id} className={`project-place-${place}`}>
+              <ProjectCard
+                project={project}
+                description={project.teaser.index}
+                layout={layout}
+                priority={index === 0}
+                showStack
+              />
+            </div>
+          );
+        })}
       </section>
       <CtaStrip
         title={{ sv: "Vill du bli nästa projekt?", en: "Want to be the next project?" }}

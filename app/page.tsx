@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Arrow, CtaStrip, ProjectCard, Raven, useLanguage } from "./components/site-shell";
 import { WEBSITE_PACKAGES } from "./lib/packages";
 import { CAPABILITIES, EVALUATION_TEXT } from "./lib/release-profile";
-import { projects } from "./lib/projects";
+import { homeProjects } from "./lib/projects";
 
 // What a customer gets from the work, in the order a visitor experiences it.
 const outcomes = [
@@ -69,7 +69,7 @@ export default function Home() {
         </div>
 
         <div className="home-projects">
-          {projects.map((project, index) => (
+          {homeProjects.map((project, index) => (
             <ProjectCard
               key={project.id}
               project={project}

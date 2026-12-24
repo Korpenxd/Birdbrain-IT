@@ -19,7 +19,7 @@ const services: Service[] = [
   {
     sv: ["Webbappar", "Verktyg i webbläsaren som sparar tid i det dagliga arbetet, byggda för hur du faktiskt arbetar. Till exempel för att samla in, räkna på eller följa upp data."],
     en: ["Web apps", "Browser-based tools that save time in your daily work, built around the way you actually work. They might collect data, run calculations or help you follow up."],
-    link: { href: "/arbete/btc-backtest-hub", sv: "Se webbappen BTC Backtest Hub", en: "See the BTC Backtest Hub web app" },
+    link: { href: "/arbete/webbplatsplaneraren", sv: "Se webbappen Webbplatsplaneraren", en: "See the Website Planner web app" },
   },
   {
     sv: ["E-handel", "En webbutik där det är tryggt och smidigt för kunden att handla, och enkelt för dig att sköta."],

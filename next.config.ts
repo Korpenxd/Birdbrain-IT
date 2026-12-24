@@ -36,6 +36,8 @@ const securityHeaders = [
 const staticAssetCache = "public, max-age=86400, stale-while-revalidate=604800";
 
 const nextConfig: NextConfig = {
+  // Titles and share previews always go in the head, never later in the page.
+  htmlLimitedBots: /.*/,
   poweredByHeader: false,
   // The process now lives on the packages page.
   async redirects() {

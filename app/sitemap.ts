@@ -1,14 +1,14 @@
 import type { MetadataRoute } from "next";
 
+import { listedAndUnlistedProjects, projectPath } from "./lib/projects";
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const routes = [
     "",
     "/tjanster",
     "/paket",
     "/arbete",
-    "/arbete/btc-backtest-hub",
-    "/arbete/pixelmani",
-    "/arbete/pixelmagi",
+    ...listedAndUnlistedProjects.map(projectPath),
     "/om-mig",
     "/insikter",
     "/insikter/5-saker-innan-ett-nytt-projekt",

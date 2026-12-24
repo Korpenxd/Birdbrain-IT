@@ -616,7 +616,93 @@
 }
 
 .project-list > div {
+  min-width: 0;
   scroll-margin-top: 110px;
+}
+
+/* On phones every project is a row of its own, with its name above the picture. */
+@media (min-width: 641px) {
+  .project-list {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: clamp(20px, 2.6vw, 40px);
+  }
+
+  .project-list > div {
+    grid-column: span 6;
+  }
+
+  .project-list > .project-place-full {
+    grid-column: 1 / -1;
+  }
+
+  .project-mirrored {
+    grid-template-columns: minmax(250px, 1fr) minmax(0, 900px);
+  }
+
+  .project-mirrored .project-media {
+    order: 1;
+  }
+
+  .project-wide .project-media img {
+    aspect-ratio: 5 / 2;
+  }
+
+  .project-wide .project-body {
+    display: grid;
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr);
+    column-gap: clamp(24px, 4vw, 60px);
+  }
+
+  .project-wide .project-body > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .project-wide .project-body > :is(h3, .project-kind) {
+    grid-column: 1;
+  }
+
+  .project-wide .project-body > h3 {
+    grid-row: 1;
+    font-size: clamp(1.8rem, 2.9vw, 2.8rem);
+  }
+
+  .project-wide .project-body > .project-kind {
+    grid-row: 2;
+  }
+
+  .project-wide .project-body > .project-kind + p {
+    grid-row: 1 / span 2;
+    margin-top: 4px;
+  }
+}
+
+/* Uneven pairs: the smaller project hangs lower than its neighbour. */
+@media (min-width: 901px) {
+  .project-list > .project-place-large {
+    grid-column: span 7;
+  }
+
+  .project-list > .project-place-small {
+    grid-column: span 5;
+    align-self: end;
+  }
+
+  /* The pictures of a pair end on the same line, however long the texts are. */
+  @supports (grid-template-rows: subgrid) {
+    .project-list > :is(.project-place-large, .project-place-small),
+    .project-list > :is(.project-place-large, .project-place-small) > .project {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      align-self: stretch;
+      row-gap: 0;
+    }
+
+    .project-list > :is(.project-place-large, .project-place-small) .project-media {
+      align-self: end;
+    }
+  }
 }
 
 /* Services */
@@ -2346,6 +2432,10 @@ html[data-theme="light"] .package-card {
 @media (max-width: 1180px) {
   .project-feature {
     grid-template-columns: minmax(0, 1.7fr) minmax(220px, 1fr);
+  }
+
+  .project-feature.project-mirrored {
+    grid-template-columns: minmax(220px, 1fr) minmax(0, 1.7fr);
   }
 
   .case-study-hero {

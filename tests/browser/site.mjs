@@ -18,7 +18,7 @@ const axeSource = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const baseUrl = process.env.BASE_URL ?? "http://localhost:3000";
 const engines = process.argv.slice(2).length ? process.argv.slice(2) : ["chromium"];
 
-const pages = ["/", "/tjanster", "/paket", "/arbete", "/arbete/pixelmani", "/om-mig", "/insikter", "/insikter/darfor-enkel-design-ar-bast", "/verktyg", "/kontakt", "/integritet"];
+const pages = ["/", "/tjanster", "/paket", "/arbete", "/arbete/pixelmani", "/arbete/birdbrain-invoice", "/om-mig", "/insikter", "/insikter/darfor-enkel-design-ar-bast", "/verktyg", "/kontakt", "/integritet"];
 const headings = { "/integritet": { sv: "Integritetspolicy", en: "Privacy policy" } };
 const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 

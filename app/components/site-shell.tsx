@@ -30,6 +30,7 @@ import { authorisedCompanyAttribution, BRAND, LEGAL_ENTITY } from "../lib/compan
 import { CAPABILITIES, EVALUATION, EVALUATION_TEXT } from "../lib/release-profile";
 import { CompanyDetails, hasLegalValue, LegalValue } from "./legal";
 import { getWebsitePackage, WEBSITE_PACKAGES, type WebsitePackageId } from "../lib/packages";
+import type { ProjectLayout } from "../lib/project-layout";
 import { projectPath, type LocalizedText, type Project, type ProjectAccent } from "../lib/projects";
 
 type Language = "sv" | "en";
@@ -814,17 +815,19 @@ export function ProjectCard({
 }: {
   project: Project;
   description: LocalizedText;
-  layout?: "feature" | "stacked";
+  layout?: ProjectLayout;
   priority?: boolean;
   showStack?: boolean;
 }) {
   const { lang } = useLanguage();
   const sv = lang === "sv";
-  const imageSizes = layout === "feature"
+  const imageSizes = layout === "wide"
+    ? "(max-width: 640px) min(540px, calc(100vw - 26px)), min(1420px, 96vw)"
+    : layout === "feature" || layout === "mirrored"
     ? "(max-width: 640px) min(540px, calc(100vw - 26px)), (max-width: 1180px) calc(60.5vw - 24px), min(900px, calc(96vw - 314px))"
-    : "(max-width: 640px) min(540px, calc(100vw - 26px)), min(690px, calc(49vw - 28px))";
+    : "(max-width: 640px) min(540px, calc(100vw - 26px)), min(810px, calc(56vw - 28px))";
   return (
-    <article className={`project project-${layout}`} style={projectAccentStyle(project.accent)}>
+    <article className={`project project-${layout === "mirrored" ? "feature project-mirrored" : layout}`} style={projectAccentStyle(project.accent)}>
       {/* A second way in for pointers only: hidden from screen readers and the Tab
           order, where the title link already names the project. */}
       <Link className="project-media" href={projectPath(project)} tabIndex={-1} aria-hidden="true">
@@ -836,11 +839,12 @@ export function ProjectCard({
           sizes={imageSizes}
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
+          style={layout === "wide" && project.cover.focus ? { objectPosition: project.cover.focus } : undefined}
         />
       </Link>
       <div className="project-body">
         <h3>
-          <Link href={projectPath(project)}>{project.title}</Link>
+          <Link href={projectPath(project)}>{sv ? project.title.sv : project.title.en}</Link>
         </h3>
         <p className="project-kind">{sv ? project.kind.sv : project.kind.en}</p>
         <p>{sv ? description.sv : description.en}</p>

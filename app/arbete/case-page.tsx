@@ -6,12 +6,21 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 
 import { Arrow, CtaStrip, projectAccentStyle, useLanguage } from "../components/site-shell";
 import { getProject, nextProject, projectPath, type LocalizedText } from "../lib/projects";
+import { CAPABILITIES } from "../lib/release-profile";
+
+const linkText = {
+  site: { sv: "Besök webbplatsen", en: "Visit website" },
+  tool: { sv: "Prova verktyget", en: "Try the tool" },
+  code: { sv: "Se koden på GitHub", en: "View the code on GitHub" },
+};
 
 export function CaseStudyPage({ projectId }: { projectId: string }) {
   const { lang } = useLanguage();
   const sv = lang === "sv";
   const project = getProject(projectId);
   const { caseStudy, cover } = project;
+  // Evaluation branch: the live tools are never opened.
+  const link = project.link?.kind === "tool" && !CAPABILITIES.liveTools ? undefined : project.link;
   const next = nextProject(project);
   const facts = [
     ...caseStudy.facts.before,
@@ -29,12 +38,12 @@ export function CaseStudyPage({ projectId }: { projectId: string }) {
 
         <section className="case-study-hero">
           <div className="case-study-copy">
-            <h1>{project.title}</h1>
+            <h1>{localize(project.title)}</h1>
             <p className="case-study-kind">{localize(caseStudy.type)}</p>
             <p>{localize(caseStudy.lead)}</p>
-            {project.liveUrl ? (
-              <a className="button button-outline case-site-link" href={project.liveUrl} target="_blank" rel="noreferrer">
-                {sv ? "Besök webbplatsen" : "Visit website"} <ExternalLink aria-hidden="true" />
+            {link ? (
+              <a className="button button-outline case-site-link" href={link.url} target="_blank" rel="noreferrer">
+                {localize(linkText[link.kind])} <ExternalLink aria-hidden="true" />
               </a>
             ) : null}
           </div>
@@ -100,7 +109,7 @@ export function CaseStudyPage({ projectId }: { projectId: string }) {
 
         <nav className="case-next" aria-label={sv ? "Nästa case" : "Next case"}>
           <span>{sv ? "Nästa case" : "Next case"}</span>
-          <Link href={projectPath(next)}>{next.title}</Link>
+          <Link href={projectPath(next)}>{localize(next.title)}</Link>
         </nav>
 
         <CtaStrip

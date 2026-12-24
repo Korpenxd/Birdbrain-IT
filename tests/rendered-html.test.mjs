@@ -9,7 +9,8 @@ const { default: worker } = await import(workerUrl.href);
 async function fetchPath(pathname) {
   return worker.fetch(
     new Request(`http://localhost${pathname}`, {
-      headers: { accept: "text/html" },
+      // As every browser and crawler does, the request says who it is.
+      headers: { accept: "text/html", "user-agent": "Mozilla/5.0 (rendered-html test)" },
     }),
     {
       ASSETS: {
@@ -34,7 +35,7 @@ async function render(pathname) {
 test("all public routes render successfully", async () => {
   const publicRoutes = [
     "/", "/tjanster", "/paket", "/arbete", "/arbete/btc-backtest-hub",
-    "/arbete/pixelmagi", "/arbete/pixelmani", "/om-mig",
+    "/arbete/pixelmagi", "/arbete/pixelmani", "/arbete/webbplatsplaneraren", "/arbete/birdbrain-invoice", "/arbete/webbplatsanalysen", "/arbete/nutcracker", "/arbete/purripheral", "/arbete/goldmind", "/om-mig",
     "/insikter", "/insikter/5-saker-innan-ett-nytt-projekt",
     "/insikter/darfor-enkel-design-ar-bast", "/insikter/driva-eget-som-utvecklare",
     "/verktyg", "/kontakt", "/kontakt?paket=webbpaket",
@@ -42,6 +43,7 @@ test("all public routes render successfully", async () => {
   ];
 
   for (const pathname of publicRoutes) await render(pathname);
+  assert.equal((await fetchPath("/arbete/finns-inte")).status, 404, "an unknown project is not found");
 });
 
 function titleFrom(html) {
@@ -156,6 +158,12 @@ test("share images declare the size of the actual file", async () => {
     "/arbete/btc-backtest-hub",
     "/arbete/pixelmani",
     "/arbete/pixelmagi",
+    "/arbete/webbplatsplaneraren",
+    "/arbete/birdbrain-invoice",
+    "/arbete/webbplatsanalysen",
+    "/arbete/nutcracker",
+    "/arbete/purripheral",
+    "/arbete/goldmind",
     "/insikter/5-saker-innan-ett-nytt-projekt",
     "/insikter/darfor-enkel-design-ar-bast",
     "/insikter/driva-eget-som-utvecklare",
@@ -189,7 +197,8 @@ test("every project brings its own outline colours to the home page and the work
 
   assert.equal(accents(home).length, 3);
   assert.equal(new Set(accents(home)).size, 3);
-  assert.deepEqual(accents(home), accents(index));
+  assert.equal(new Set(accents(index)).size, 8);
+  assert.deepEqual(accents(home), accents(index).slice(0, 3));
 
   const css = await readFile(new URL("../app/components.css", import.meta.url), "utf8");
   assert.doesNotMatch(css, /\.project[^{,]*:nth-/);
@@ -198,7 +207,7 @@ test("every project brings its own outline colours to the home page and the work
 test("project pictures are hidden duplicate links and the only hover target", async () => {
   const html = await render("/arbete");
   const media = [...html.matchAll(/<a[^>]*class="project-media"[^>]*>/g)].map((match) => match[0]);
-  assert.ok(media.length >= 3, "every project has a picture link");
+  assert.equal(media.length, 8, "every project has a picture link");
   for (const tag of media) {
     assert.match(tag, /tabindex="-1"/);
     assert.match(tag, /aria-hidden="true"/);
